@@ -1,0 +1,104 @@
+================================================================================
+MP3 STUDIO PRO — ESTUDIO INTEGRAL DE MÚSICA MP3
+================================================================================
+
+Esta aplicación unifica en un solo entorno nativo y ultra-rápido las herramientas
+necesarias para gestionar, etiquetar, normalizar y organizar tu biblioteca MP3:
+  1. Editor de metadatos y renombrador inteligente (reemplaza a Mp3Tag)
+  2. Buscador de letras sincronizadas y normalizador EBU R128 (reemplaza a Foobar2000)
+  3. Identificador de álbum oficial y carátula HD (reemplaza a MusicBrainz Picard)
+  4. Cazador de duplicados por calidad/bitrate y reproductor integrado
+
+UBICACIÓN DEL PROGRAMA:
+  MP3StudioPro.exe (carpeta de instalación o carpeta de publicación)
+
+================================================================================
+ORGANIZACIÓN INTELIGENTE DE CARPETAS:
+================================================================================
+Al renombrar y organizar canciones locales, cada canción puede almacenarse
+automáticamente dentro de una subcarpeta con el nombre del artista:
+  [Carpeta Base de Música]\[Nombre del Artista]\[Artista - Título (feat. Colaborador).mp3]
+
+Si la carpeta del artista ya existe en tu disco, la guarda directamente en su interior;
+si no existe, la crea al instante.
+
+================================================================================
+ELECCIÓN ENTRE DIFERENTES VERSIONES Y ÁLBUMES:
+================================================================================
+No todas las canciones tienen una única versión oficial (pueden existir álbumes de
+estudio, sencillos, recopilatorios, ediciones Deluxe, directos o versiones remasterizadas).
+
+Dispones de control total sobre qué versión elegir:
+1. En la Vista Previa Asistida:
+   - Junto al campo "Álbum Oficial", pulsa "🔍 Otras Opciones..." o "🔍 Otras Versiones"
+     debajo de la carátula.
+   - Se abrirá la ventana de selección mostrando todas las ediciones encontradas con su
+     miniatura de carátula, álbum, año, número de pista y género.
+   - Haz doble clic sobre la que desees para aplicarla instantáneamente.
+2. En la Lista y Panel Lateral:
+   - Al pulsar "💿 Identificar Álbum/Carátula" o "🔍 Otras Opciones...", se abre
+     la ventana de selección para que elijas entre todas las alternativas encontradas
+     o busques términos específicos.
+
+================================================================================
+MODOS DE TRABAJO:
+================================================================================
+
+MODO 1: ASISTENTE TODO-EN-UNO (VISTA PREVIA) PARA CANCIONES INDIVIDUALES:
+--------------------------------------------------------------------------------
+1. Haz clic derecho sobre cualquier canción de la lista y elige:
+   "✨ Asistente Todo-en-Uno (Vista Previa)".
+2. El programa automáticamente:
+   - Consulta el catálogo oficial (Apple Music ES/US y Deezer) para encontrar el
+     nombre del Álbum, año, género y carátula HD.
+   - Descarga la letra de la canción desde LRCLIB.
+   - Analiza el volumen y prepara la normalización al estándar EBU R128 (-14 LUFS).
+   - Sugiere el nombre final en formato limpio:
+     "Artista - Título (feat. Colaborador si lo hay).mp3"
+3. Se abre la ventana de VISTA PREVIA ASISTIDA donde puedes ajustar cualquier texto,
+   elegir otra versión o cambiar la carátula.
+4. Pulsa "✓ Confirmar y Finalizar Todo" para guardar metadatos, carátula, letra y
+   normalizar el volumen conservando el bitrate original.
+
+MODO 2: PASO A PASO Y EN LOTE (PARA TODA LA BIBLIOTECA):
+--------------------------------------------------------------------------------
+1. Arrastra tus archivos MP3 o carpetas de música directamente a la tabla, o añádelos
+   con "➕ Añadir MP3" / "📁 Añadir Carpeta".
+2. Dispones de todos los controles en la barra superior o en el panel lateral:
+   - "🏷️ Auto-Tags": deduce artista y título a partir del nombre del archivo.
+   - "💿 Álbum y Carátula": identifica álbumes y descarga carátulas HD en masa.
+   - "🎵 Buscar Letras": busca e incrusta las letras desde LRCLIB.
+   - "🔊 Analizar Volúmenes / 🎚️ Normalizar Volúmenes": nivela la sonoridad con un clic
+     respetando el bitrate original de cada archivo.
+   - "✏️ Renombrar Archivos": renombra en lote organizando por carpetas de artista.
+   - "🔍 Buscar Duplicados": detecta canciones repetidas, compara bitrates y permite
+     eliminar las copias de menor calidad.
+
+================================================================================
+PERSISTENCIA, REFRESCO (F5) Y BORRADO INTELIGENTE:
+================================================================================
+1. Memoria de Biblioteca y Carga Progresiva:
+   - Al cerrar y volver a abrir el programa, toda tu lista de canciones se restaura
+     al instante y las carátulas se cargan progresivamente en segundo plano.
+2. Refrescar / Sincronizar Carpeta (F5):
+   - Pulsa el botón "🔄 Refrescar" o la tecla rápida F5 en cualquier momento.
+   - Sincroniza la biblioteca con tus carpetas: añade las canciones nuevas que hayas
+     incorporado y retira de la lista las que hayas borrado del disco, sin duplicar.
+3. Borrado Inteligente con Limpieza de Carpetas de Artista:
+   - Puedes borrar archivos permanentemente del disco con:
+     * El botón "🗑️ Borrar Seleccionadas" en la barra de selección.
+     * El botón "🗑️ Borrar..." en el panel lateral de detalle.
+     * Clic derecho: "🗑️ Borrar Archivo(s) del Disco...".
+     * La tecla Supr / Delete en la lista.
+   - Si tras borrar la canción la carpeta del álbum o del artista queda vacía, el programa
+     la elimina automáticamente del disco (limpiando residuos como thumbs.db o desktop.ini).
+4. Guardado Automático Inmediato (Auto-Save):
+   - Al modificar campos de texto, letras o carátula, los cambios se guardan
+     automáticamente en las etiquetas del archivo MP3 en disco al salir del campo o
+     cambiar de canción.
+
+================================================================================
+REPRODUCTOR INTEGRADO:
+================================================================================
+Haz doble clic sobre cualquier canción de la lista para escucharla, probar su
+volumen o leer la letra mientras se reproduce.

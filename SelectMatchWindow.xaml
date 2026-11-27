@@ -1,0 +1,186 @@
+<Window x:Class="MP3StudioPro.SelectMatchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Identificar Canción — Seleccionar Álbum y Metadatos" 
+        Icon="app_icon.ico"
+        Height="670" Width="820"
+        MinHeight="520" MinWidth="680"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BrushWindowBg}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/> <!-- 1. Cabecera y buscador -->
+            <RowDefinition Height="*"/>    <!-- 2. Lista de candidatos -->
+            <RowDefinition Height="Auto"/> <!-- 3. Botonera inferior -->
+        </Grid.RowDefinitions>
+
+        <!-- ========================================================= -->
+        <!-- 1. CABECERA Y BUSCADOR INTELIGENTE -->
+        <!-- ========================================================= -->
+        <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,14">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <Border Grid.Column="0" Width="40" Height="40" CornerRadius="8" Background="{StaticResource BrushPrimaryLight}" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="💿" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Opciones de Identificación de Álbum y Metadatos" FontWeight="Bold" FontSize="15" Foreground="{StaticResource BrushTextTitle}"/>
+                        <TextBlock Text="Selecciona la versión, álbum oficial o edición para descargar su carátula HD y metadatos verificados." FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Barra de búsqueda rápida -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TxtSearchQuery" Grid.Column="0" Style="{StaticResource ModernTextBox}" 
+                             KeyDown="TxtSearchQuery_KeyDown" Margin="0,0,8,0" Height="36" FontSize="13"/>
+                    <Button x:Name="BtnSearch" Grid.Column="1" Content="🔍 Buscar Nuevas Opciones" Style="{StaticResource PrimaryBtn}" Click="BtnSearch_Click" Height="36" Padding="16,6"/>
+                </Grid>
+
+                <ProgressBar x:Name="ProgLoading" IsIndeterminate="True" Height="3" Margin="0,10,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ========================================================= -->
+        <!-- 2. LISTA DE CANDIDATOS EN TARJETAS ELEGANTES -->
+        <!-- ========================================================= -->
+        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="8">
+            <Grid>
+                <ListBox x:Name="LstCandidates" 
+                         BorderThickness="0" 
+                         Background="Transparent"
+                         SelectionMode="Single"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="LstCandidates_SelectionChanged"
+                         MouseDoubleClick="LstCandidates_MouseDoubleClick">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="12,10"/>
+                            <Setter Property="Margin" Value="0,2,0,6"/>
+                            <Setter Property="Background" Value="#FFFFFF"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" 
+                                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                                BorderThickness="{TemplateBinding BorderThickness}" 
+                                                CornerRadius="8" 
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource BrushSubtleBg}"/>
+                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource BrushPrimaryBorder}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource BrushPrimaryLight}"/>
+                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
+                                                <Setter TargetName="ItemBorder" Property="BorderThickness" Value="1.5"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Miniatura carátula -->
+                                <Border Grid.Column="0" Width="60" Height="60" CornerRadius="6" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorderHover}" BorderThickness="1" Margin="0,0,12,0">
+                                    <Image Source="{Binding ThumbnailUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Border>
+
+                                <!-- Información de canción y álbum -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushTextTitle}"/>
+                                    
+                                    <WrapPanel Margin="0,3,0,6">
+                                        <TextBlock Text="👤 " FontSize="11" Foreground="{StaticResource BrushTextMuted}"/>
+                                        <TextBlock Text="{Binding Artist}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextBody}" Margin="0,0,12,0"/>
+                                        <TextBlock Text="💿 " FontSize="11" Foreground="{StaticResource BrushTextMuted}"/>
+                                        <TextBlock Text="{Binding Album}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushPrimaryHover}"/>
+                                    </WrapPanel>
+
+                                    <!-- Badges informativos en pills refinados -->
+                                    <WrapPanel>
+                                        <Border Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding DisplayYear, StringFormat='📅 {0}'}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}"/>
+                                        </Border>
+
+                                        <Border Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding Genre, StringFormat='🏷️ {0}'}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}"/>
+                                        </Border>
+
+                                        <Border Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding DisplayTrack}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}"/>
+                                        </Border>
+
+                                        <Border Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                            <TextBlock Text="{Binding DisplayDuration}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}"/>
+                                        </Border>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Estado Vacío -->
+                <StackPanel x:Name="PanelEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock Text="🔍" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="No se encontraron opciones para esta búsqueda." FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Prueba a escribir solo el nombre de la canción o el artista en el cuadro de búsqueda superior." FontSize="11" Foreground="{StaticResource BrushTextMuted}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ========================================================= -->
+        <!-- 3. BARRA INFERIOR DE ACCIONES -->
+        <!-- ========================================================= -->
+        <Border Grid.Row="2" Margin="0,14,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="TxtResultCount" Grid.Column="0" Text="Selecciona la versión deseada" 
+                           FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="Cancelar" Style="{StaticResource SecondaryBtn}" Click="BtnCancel_Click" Margin="0,0,8,0" Padding="16,8"/>
+                    <Button x:Name="BtnConfirm" Content="✓ Aplicar Opción Seleccionada" Style="{StaticResource PrimaryBtn}" Click="BtnConfirm_Click" IsEnabled="False" Padding="18,8"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,207 @@
+<Window x:Class="MP3StudioPro.ReplaceAudioWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="🔄 Sustituir con versión de audio limpia"
+        Height="560" Width="680"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="#F8FAFC">
+
+    <Window.Resources>
+        <Style x:Key="PrimaryBtn" TargetType="Button">
+            <Setter Property="Background" Value="#6366F1"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="14,8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#4F46E5"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Background" Value="#C7D2FE"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SecondaryBtn" TargetType="Button">
+            <Setter Property="Background" Value="#F1F5F9"/>
+            <Setter Property="Foreground" Value="#374151"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" Padding="14,8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>  <!-- Cabecera -->
+            <RowDefinition Height="Auto"/>  <!-- Buscador -->
+            <RowDefinition Height="*"/>     <!-- Resultados -->
+            <RowDefinition Height="Auto"/>  <!-- Opciones -->
+            <RowDefinition Height="Auto"/>  <!-- Aviso -->
+            <RowDefinition Height="Auto"/>  <!-- Progreso -->
+            <RowDefinition Height="Auto"/>  <!-- Botones -->
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock x:Name="TxtWindowTitle" FontSize="16" FontWeight="Bold" Foreground="#1E293B"
+                       TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="Busca una versión de audio limpia en YouTube (sin vídeo oficial, sin introducción)"
+                       FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Buscador -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtQuery" Grid.Column="0" Height="36" FontSize="13"
+                     VerticalContentAlignment="Center" Padding="8,0"
+                     BorderBrush="#CBD5E1" BorderThickness="1" Background="White"/>
+            <Button Grid.Column="2" Content="🔍 Buscar" Style="{StaticResource PrimaryBtn}"
+                    Height="36" Click="BtnSearch_Click" x:Name="BtnSearch"/>
+        </Grid>
+
+        <!-- Lista de Resultados -->
+        <Border Grid.Row="2" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8"
+                Background="White" Margin="0,0,0,12">
+            <Grid>
+                <!-- Estado vacío / buscando -->
+                <TextBlock x:Name="TxtResultsHint"
+                           Text="Escribe la búsqueda y pulsa 🔍 Buscar para ver los resultados."
+                           Foreground="#94A3B8" FontSize="12" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="20"/>
+                <!-- Lista de resultados -->
+                <ListView x:Name="LstResults" BorderThickness="0" Background="Transparent"
+                          SelectionMode="Single" Visibility="Collapsed"
+                          SelectionChanged="LstResults_SelectionChanged">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="10,8"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="#EEF2FF"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#F8FAFF"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- Icono de advertencia si parece vídeo -->
+                                <TextBlock Grid.Column="0" x:Name="TxtWarningIcon"
+                                           Text="{Binding WarningIcon}" FontSize="16"
+                                           VerticalAlignment="Center" Margin="0,0,10,0"
+                                           ToolTip="{Binding WarningTooltip}"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                               FontSize="12" Foreground="#1E293B"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock FontSize="10" Foreground="#64748B" Margin="0,2,0,0">
+                                        <Run Text="{Binding Channel}"/>
+                                        <Run Text=" · "/>
+                                        <Run Text="{Binding Duration}"/>
+                                        <Run Text=" · "/>
+                                        <Run Text="{Binding Views}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Badge}"
+                                           FontSize="10" FontWeight="Bold"
+                                           Foreground="{Binding BadgeColor}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <!-- Opciones de formato -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="Calidad de descarga:" FontSize="12" Foreground="#374151"
+                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="CmbQuality" Width="120" Height="30" FontSize="12"
+                      SelectedIndex="1">
+                <ComboBoxItem Content="128 kbps"/>
+                <ComboBoxItem Content="192 kbps"/>
+                <ComboBoxItem Content="256 kbps"/>
+                <ComboBoxItem Content="320 kbps"/>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Aviso -->
+        <Border Grid.Row="4" Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1"
+                CornerRadius="6" Padding="12,8" Margin="0,0,0,12">
+            <TextBlock FontSize="11" Foreground="#92400E" TextWrapping="Wrap">
+                <Run FontWeight="Bold">⚠ Atención:</Run>
+                <Run>El archivo actual será reemplazado en disco. Se conservarán todas las etiquetas ID3, letras y carátula originales. Esta operación no se puede deshacer.</Run>
+            </TextBlock>
+        </Border>
+
+        <!-- Barra de progreso (oculta inicialmente) -->
+        <StackPanel Grid.Row="5" x:Name="PanelProgress" Visibility="Collapsed" Margin="0,0,0,12">
+            <TextBlock x:Name="TxtProgress" FontSize="11" Foreground="#374151" Margin="0,0,0,4"/>
+            <ProgressBar x:Name="ProgBar" Height="8" IsIndeterminate="True"
+                         Foreground="#6366F1" Background="#E0E7FF"/>
+        </StackPanel>
+
+        <!-- Botones de acción -->
+        <Grid Grid.Row="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TxtStatusMsg" Grid.Column="0" FontSize="11"
+                       Foreground="#64748B" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <Button Grid.Column="2" Content="Cancelar" Style="{StaticResource SecondaryBtn}"
+                    Click="BtnCancel_Click" x:Name="BtnCancel"/>
+            <Button Grid.Column="4" Content="⬇ Descargar y Sustituir" Style="{StaticResource PrimaryBtn}"
+                    Click="BtnDownloadReplace_Click" x:Name="BtnDownloadReplace" IsEnabled="False"/>
+        </Grid>
+    </Grid>
+</Window>
