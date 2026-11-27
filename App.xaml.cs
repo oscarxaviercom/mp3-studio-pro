@@ -13,6 +13,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        var settings = MP3StudioPro.Services.SettingsService.Load();
+        MP3StudioPro.Services.LocalizationService.ApplyLanguage(settings.Language);
+
         DispatcherUnhandledException += (_, args) =>
         {
             MessageBox.Show(

@@ -75,7 +75,42 @@ namespace MP3StudioPro
             Closing += MainWindow_Closing;
             Loaded += MainWindow_Loaded;
             LoadLibraryCache();
+            UpdateConvertBitrateButton();
+            UpdateGridColumnHeaders();
             UpdateGlobalStatus();
+        }
+
+        private void UpdateGridColumnHeaders()
+        {
+            if (GridSongs?.Columns == null || GridSongs.Columns.Count < 13) return;
+            string[] keys =
+            {
+                "", // 0: checkbox
+                "Str_ColCover",
+                "Str_ColTitle",
+                "Str_ColArtist",
+                "Str_ColAlbum",
+                "Str_ColTrack",
+                "Str_ColYear",
+                "Str_ColDuration",
+                "Str_ColBitrate",
+                "Str_ColLyrics",
+                "Str_ColVolume",
+                "Str_ColStatus",
+                "Str_ColFile"
+            };
+            for (int i = 1; i < keys.Length; i++)
+            {
+                GridSongs.Columns[i].Header = LocalizationService.Get(keys[i]);
+            }
+        }
+
+        private void UpdateConvertBitrateButton()
+        {
+            if (BtnBatchConvertBitrate == null) return;
+            int br = SettingsService.Current.DefaultConvertBitrate;
+            BtnBatchConvertBitrate.Content = LocalizationService.Format("Str_BtnConvertBitrateFmt", br);
+            BtnBatchConvertBitrate.ToolTip = LocalizationService.Format("Str_TipConvertBitrateFmt", br);
         }
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -144,6 +179,15 @@ namespace MP3StudioPro
             if (dlg.ShowDialog() == true)
             {
                 var s = SettingsService.Current;
+                LocalizationService.ApplyLanguage(s.Language);
+                UpdateConvertBitrateButton();
+                UpdateGridColumnHeaders();
+                UpdateGlobalStatus();
+                if (_playingSong == null)
+                {
+                    TxtNowPlayingTitle.Text = LocalizationService.Get("Str_PlayerIdleTitle");
+                    TxtNowPlayingArtist.Text = LocalizationService.Get("Str_PlayerIdleSub");
+                }
                 _baseMusicDirectory = s.MusicLibraryPath;
                 if (CmbTargetVolume != null)
                     CmbTargetVolume.SelectedIndex = Math.Clamp(s.DefaultVolumeTargetIndex, 0, 2);
@@ -840,7 +884,28 @@ namespace MP3StudioPro
         {
             int total = _allSongs.Count;
             int sel = _allSongs.Count(s => s.IsSelected);
-            TxtGlobalStatus.Text = $"{total} canciones ({sel} seleccionadas)";
+            TxtGlobalStatus.Text = LocalizationService.Format("Str_StatusSummaryFmt", total, sel);
+            if (EmptyStatePanel != null)
+                EmptyStatePanel.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void Library_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+            }
+        }
+
+        private async void Library_Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+                e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
+                paths.Length > 0)
+            {
+                await AddFilesOrDirectoriesAsync(paths);
+            }
         }
 
         #endregion
@@ -1840,41 +1905,42 @@ namespace MP3StudioPro
 
         private async void BtnBatchConvert192_Click(object sender, RoutedEventArgs e)
         {
+            int targetBitrate = SettingsService.Current.DefaultConvertBitrate;
             var targets = _allSongs.Where(s => s.IsSelected).ToList();
             if (targets.Count == 0)
             {
-                MessageBox.Show("Selecciona las canciones que deseas convertir a 192 kbps.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocalizationService.Get("Str_MsgNoSongsSelected"), LocalizationService.Get("Str_MsgNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             string? ffmpeg = VolumeService.FindFfmpeg();
             if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg))
             {
-                MessageBox.Show("No se encontró FFmpeg en el sistema. Es necesario para re-codificar los archivos MP3.",
-                    "FFmpeg no encontrado", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationService.Get("Str_MsgNoFfmpeg"),
+                    "FFmpeg", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var toConvert = targets.Where(s => s.Bitrate > 192).ToList();
+            var toConvert = targets.Where(s => s.Bitrate != targetBitrate).ToList();
             int skipped = targets.Count - toConvert.Count;
 
             if (toConvert.Count == 0)
             {
-                MessageBox.Show("Todas las canciones seleccionadas ya tienen un bitrate de 192 kbps o inferior. No es necesario convertir ninguna.",
-                    "Sin cambios necesarios", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"Todas las canciones seleccionadas ya tienen un bitrate de {targetBitrate} kbps.",
+                    LocalizationService.Get("Str_MsgNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             string skipNote = skipped > 0
-                ? $"\n• Se omitirán {skipped} canciones que ya están a 192 kbps o menos."
+                ? $"\n• Se omitirán {skipped} canciones que ya están a {targetBitrate} kbps."
                 : string.Empty;
 
             if (MessageBox.Show(
-                $"¿Deseas re-codificar {toConvert.Count} canciones a 192 kbps?{skipNote}\n\n" +
+                $"¿Deseas re-codificar {toConvert.Count} canciones a {targetBitrate} kbps?{skipNote}\n\n" +
                 "• Se conservarán todas las etiquetas ID3, letras y carátulas.\n" +
-                "• Los archivos originales serán reemplazados para ahorrar espacio (~40% menos).\n" +
+                "• Los archivos originales serán reemplazados.\n" +
                 "• Esta operación no se puede deshacer.",
-                "Confirmar Conversión a 192 kbps", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                $"Confirmar Conversión a {targetBitrate} kbps", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
             StopPlayback();
@@ -1891,20 +1957,20 @@ namespace MP3StudioPro
             {
                 var song = toConvert[i];
                 ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = $"Convirtiendo a 192k ({i + 1}/{toConvert.Count}): {song.FileName}...";
+                TxtGlobalStatus.Text = LocalizationService.Format("Str_ConvertingBitrateFmt", targetBitrate, i + 1, toConvert.Count, song.FileName);
 
                 long sizeBefore = 0;
                 try { sizeBefore = new FileInfo(song.FilePath).Length; } catch { }
 
-                bool ok = await VolumeService.ConvertBitrateAsync(song.FilePath, 192);
+                bool ok = await VolumeService.ConvertBitrateAsync(song.FilePath, targetBitrate);
                 if (ok)
                 {
                     long sizeAfter = 0;
                     try { sizeAfter = new FileInfo(song.FilePath).Length; } catch { }
-                    if (sizeBefore > sizeAfter) bytesSaved += (sizeBefore - sizeAfter);
+                    bytesSaved += (sizeBefore - sizeAfter);
 
-                    song.Bitrate = 192;
-                    song.Status = "✓ 192k";
+                    song.Bitrate = targetBitrate;
+                    song.Status = $"✓ {targetBitrate}k";
                     done++;
                 }
                 else
@@ -1917,14 +1983,18 @@ namespace MP3StudioPro
             UpdateGlobalStatus();
             _ = Task.Run(SaveLibraryCache);
 
-            double mbSaved = bytesSaved / (1024.0 * 1024.0);
+            double mbDelta = bytesSaved / (1024.0 * 1024.0);
+            string spaceLine = mbDelta >= 0
+                ? $"💾 Espacio liberado: {mbDelta:F1} MB."
+                : $"💾 Diferencia de tamaño: +{Math.Abs(mbDelta):F1} MB.";
+
             MessageBox.Show(
-                $"Conversión a 192 kbps finalizada.\n\n" +
+                $"Conversión a {targetBitrate} kbps finalizada.\n\n" +
                 $"✓ {done} canciones convertidas con éxito.\n" +
-                (skipped > 0 ? $"• {skipped} canciones omitidas (ya eran ≤ 192k).\n" : "") +
-                $"💾 Espacio liberado: {mbSaved:F1} MB." +
+                (skipped > 0 ? $"• {skipped} canciones omitidas (ya eran {targetBitrate}k).\n" : "") +
+                spaceLine +
                 (errors > 0 ? $"\n⚠ {errors} archivos con error." : ""),
-                "Conversión Completada", MessageBoxButton.OK, MessageBoxImage.Information);
+                $"Conversión a {targetBitrate}k Completada", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private double GetTargetVolumeFromCombo()
@@ -2067,8 +2137,8 @@ namespace MP3StudioPro
             SetPlayState(false);
             SldPosition.Value = 0;
             TxtCurrentTime.Text = "00:00";
-            TxtNowPlayingTitle.Text = "Sin reproducción activa";
-            TxtNowPlayingArtist.Text = "Haz doble clic en una fila para escuchar";
+            TxtNowPlayingTitle.Text = LocalizationService.Get("Str_PlayerIdleTitle");
+            TxtNowPlayingArtist.Text = LocalizationService.Get("Str_PlayerIdleSub");
             _playingSong = null;
         }
 

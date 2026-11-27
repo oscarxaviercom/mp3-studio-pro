@@ -1,30 +1,54 @@
 # MP3 Studio Pro
 
-Aplicación de escritorio para Windows (.NET 8 / WPF) diseñada para gestionar, etiquetar, normalizar y organizar bibliotecas de música MP3 de forma rápida y visual.
+**MP3 Studio Pro** is a native Windows (.NET 8 / WPF) desktop application to manage, tag, normalize, deduplicate, and organize MP3 music libraries with a modern Fluent interface.
 
-## Características principales
+*(Disponible en **Español** e **Inglés** — cambiable en caliente desde ⚙️ Ajustes).*
 
-- **Editor de metadatos ID3v2**: título, artista, álbum, año, pista, género, comentarios y carátula HD.
-- **Identificación automática**: búsqueda de álbum oficial, metadatos y carátula en alta resolución (Apple Music / Deezer).
-- **Letras sincronizadas**: búsqueda e incrustación de letras desde LRCLIB.
-- **Normalización de volumen EBU R128**: análisis en dB/LUFS y normalización sin pérdida de dinámica mediante FFmpeg.
-- **Conversión por lotes a 192 kbps**: reduce el tamaño de archivos de mayor bitrate conservando etiquetas, letras y carátula.
-- **Sustitución de audio limpio**: busca y descarga versiones de audio desde YouTube (`yt-dlp`) evitando vídeos oficiales con introducciones, conservando todos los metadatos originales.
-- **Cazador de duplicados**: detecta canciones repetidas y compara bitrates para conservar la mejor versión.
-- **Ajustes y auto-actualización**: configuración de audioteca, instalador integrado de `FFmpeg` y `yt-dlp`, y actualización automática desde GitHub Releases.
+---
 
-## Requisitos
+## Key Features
 
-- Windows 10 / 11 (x64)
-- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
-- **FFmpeg** y **yt-dlp** (pueden descargarse automáticamente desde **⚙️ Ajustes** dentro de la propia aplicación).
+- **ID3v2.3 Metadata & HD Cover Art**: Automatic album matching via Apple Music (ES/US) and Deezer, plus manual editing, 600px cover preview, and batch tag saving (`TagLibSharp`).
+- **Synced & Plain Lyrics**: Fetches `.lrc` / plain lyrics from LRCLIB and embeds them in the `USLT` tag (with `.lrc` export).
+- **EBU R128 Volume Normalization**: Analyze loudness (dB / LUFS) and normalize tracks cleanly via FFmpeg while preserving all tags, lyrics, and cover art.
+- **Duplicate Hunter**: Scans the library for duplicate tracks and compares bitrates to help keep the best quality version.
+- **Batch Bitrate Converter**: Re-encode tracks to your configured target bitrate (`128k` / `192k` / `256k` / `320k`) while preserving all metadata.
+- **Clean Audio Replacement**: Right-click any track to search YouTube via `yt-dlp`, filter out music videos/intros, and replace the audio while keeping all original tags and cover art.
+- **Built-in Settings & Auto-Updater**:
+  - Configurable music library folder with auto-load on startup.
+  - One-click downloader for **FFmpeg** and **yt-dlp** into `%LocalAppData%\MP3StudioPro\bin\`.
+  - Automatic update checks against **GitHub Releases** (`oscarxaviercom/mp3-studio-pro`).
+- **Drag & Drop + Built-in Mini Player**: Drop MP3 files or folders directly into the library and preview tracks with seek & volume controls.
 
-## Compilación desde el código fuente
+---
+
+## Requirements
+
+- **OS**: Windows 10 / 11 (x64)
+- **Runtime**: [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (to run the framework-dependent release or build from source)
+- **Optional External Tools** *(downloadable automatically inside **⚙️ Settings**)*:
+  - `ffmpeg.exe` — required for volume analysis/normalization and bitrate conversion.
+  - `yt-dlp.exe` — required for clean YouTube audio replacement.
+
+---
+
+## Build from Source
 
 ```powershell
-dotnet publish MP3StudioPro.csproj -c Release -o ./publish --no-self-contained
+git clone https://github.com/oscarxaviercom/mp3-studio-pro.git
+cd mp3-studio-pro
+dotnet restore
+dotnet build -c Release
 ```
 
-## Licencia
+To publish a release package:
 
-Distribuido bajo licencia [MIT](LICENSE).
+```powershell
+dotnet publish MP3StudioPro.csproj -c Release -o publish --no-self-contained
+```
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

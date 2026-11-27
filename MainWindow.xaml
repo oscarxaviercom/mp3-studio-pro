@@ -126,15 +126,15 @@
                             <TextBlock Text="Studio Suite · ID3v2 · LRCLIB · EBU R128" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrushPrimaryHover}"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="Gestión profesional de biblioteca MP3: identificación oficial de álbumes, carátulas HD, letras sincronizadas, buscador de duplicados y normalización" 
+                    <TextBlock Text="{DynamicResource Str_AppSubtitle}" 
                                FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,3,0,0"/>
                 </StackPanel>
 
                 <!-- Botones de Ajustes y Ayuda -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="⚙️ Ajustes" Style="{StaticResource SecondaryBtn}"
+                    <Button Content="{DynamicResource Str_BtnSettings}" Style="{StaticResource SecondaryBtn}"
                             Click="BtnSettings_Click" Padding="14,8" Margin="0,0,8,0"/>
-                    <Button Content="📖 Guía e Instrucciones" Style="{StaticResource SecondaryBtn}"
+                    <Button Content="{DynamicResource Str_BtnHelp}" Style="{StaticResource SecondaryBtn}"
                             Click="BtnHelp_Click" Padding="14,8"/>
                 </StackPanel>
             </Grid>
@@ -162,10 +162,10 @@
                             <ColumnDefinition Width="1.0*"/>
                             <ColumnDefinition Width="0.9*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="➕ Añadir MP3" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnAddFiles_Click" Margin="0,0,3,0" ToolTip="Añade archivos MP3 individuales a la biblioteca"/>
-                        <Button Grid.Column="1" Content="📁 Añadir Carpeta" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAddFolder_Click" Margin="0,0,3,0" ToolTip="Añade todas las canciones de una carpeta y sus subcarpetas"/>
-                        <Button Grid.Column="2" Content="🔄 Refrescar" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnRefreshLibrary_Click" Margin="0,0,3,0" ToolTip="Sincroniza la lista con el disco: añade canciones nuevas y quita las eliminadas (F5)"/>
-                        <Button Grid.Column="3" Content="🧹 Limpiar" Style="{StaticResource GhostBtn}" Height="32" Padding="2,0" Click="BtnClearList_Click" ToolTip="Quita todas las canciones de la lista actual"/>
+                        <Button Grid.Column="0" Content="{DynamicResource Str_BtnAddFiles}" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnAddFiles_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAddFiles}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnAddFolder}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAddFolder_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAddFolder}"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Str_BtnRefresh}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnRefreshLibrary_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipRefresh}"/>
+                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnClear}" Style="{StaticResource GhostBtn}" Height="32" Padding="2,0" Click="BtnClearList_Click" ToolTip="{DynamicResource Str_TipClear}"/>
                     </Grid>
                 </Border>
 
@@ -178,10 +178,10 @@
                             <ColumnDefinition Width="1.0*"/>
                             <ColumnDefinition Width="0.95*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="💿 Álbum y Carátula" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnBatchIdentifyAlbum_Click" Margin="0,0,3,0" ToolTip="Identifica el álbum oficial, año, género y descarga la carátula en alta resolución para las canciones seleccionadas"/>
-                        <Button Grid.Column="1" Content="🏷️ Auto-Tags" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAutoTags_Click" Margin="0,0,3,0" ToolTip="Deduce Artista y Título inteligentemente a partir del nombre del archivo"/>
-                        <Button Grid.Column="2" Content="🎵 Buscar Letras" Style="{StaticResource PurpleBtn}" Height="32" Padding="2,0" Click="BtnBatchLyrics_Click" Margin="0,0,3,0" ToolTip="Busca e incrusta letras oficiales sincronizadas/texto para todas las canciones seleccionadas"/>
-                        <Button Grid.Column="3" Content="💾 Guardar Cambios" Style="{StaticResource ActionBtn}" Height="32" Padding="2,0" Click="BtnSaveAll_Click" ToolTip="Guarda todos los metadatos editados directamente en los archivos MP3"/>
+                        <Button Grid.Column="0" Content="{DynamicResource Str_BtnBatchAlbum}" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnBatchIdentifyAlbum_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchAlbum}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnAutoTags}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAutoTags_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAutoTags}"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Str_BtnBatchLyrics}" Style="{StaticResource PurpleBtn}" Height="32" Padding="2,0" Click="BtnBatchLyrics_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchLyrics}"/>
+                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnSaveAll}" Style="{StaticResource ActionBtn}" Height="32" Padding="2,0" Click="BtnSaveAll_Click" ToolTip="{DynamicResource Str_TipSaveAll}"/>
                     </Grid>
                 </Border>
 
@@ -194,10 +194,10 @@
                             <ColumnDefinition Width="1.05*"/>
                             <ColumnDefinition Width="0.95*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="🔊 Analizar Volúmenes" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchAnalyzeVolume_Click" Margin="0,0,3,0" ToolTip="Analiza la sonoridad en dB y LUFS de las canciones seleccionadas"/>
-                        <Button Grid.Column="1" Content="🎚️ Normalizar Volúmenes" Style="{StaticResource AccentTintBtn}" Height="32" Padding="2,0" Click="BtnBatchNormalize_Click" Margin="0,0,3,0" ToolTip="Aplica normalización de volumen mediante algoritmo psicoacústico EBU R128 sin pérdida de dinámica"/>
-                        <Button Grid.Column="2" Content="✏️ Renombrar Archivos" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" Margin="0,0,3,0" ToolTip="Aplica un patrón limpio de renombrado a los archivos en disco"/>
-                        <Button Grid.Column="3" Content="📉 Pasar a 192k" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchConvert192_Click" ToolTip="Re-codifica a 192 kbps las canciones seleccionadas con bitrate superior, reduciendo su peso (~40%) y conservando etiquetas y carátula"/>
+                        <Button Grid.Column="0" Content="{DynamicResource Str_BtnAnalyzeVol}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchAnalyzeVolume_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAnalyzeVol}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnNormalizeVol}" Style="{StaticResource AccentTintBtn}" Height="32" Padding="2,0" Click="BtnBatchNormalize_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipNormalizeVol}"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Str_BtnRenameFiles}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipRenameFiles}"/>
+                        <Button x:Name="BtnBatchConvertBitrate" Grid.Column="3" Content="📉 Pasar a 192k" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchConvert192_Click" ToolTip="Re-codifica al bitrate configurado en Ajustes"/>
                     </Grid>
                 </Border>
             </Grid>
@@ -214,7 +214,8 @@
             </Grid.ColumnDefinitions>
 
             <!-- PANEL IZQUIERDO: BIBLIOTECA DE CANCIONES -->
-            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="14">
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="14"
+                    AllowDrop="True" PreviewDragOver="Library_PreviewDragOver" Drop="Library_Drop">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/> <!-- Barra de Filtro y Selección -->
@@ -233,7 +234,7 @@
                             <TextBox.Resources>
                                 <VisualBrush x:Key="HintBrush" TileMode="None" Opacity="0.45" Stretch="None" AlignmentX="Left">
                                     <VisualBrush.Visual>
-                                        <TextBlock Text="🔍 Filtrar biblioteca por título, artista o álbum..." FontStyle="Italic" FontSize="11"/>
+                                        <TextBlock Text="{DynamicResource Str_SearchHint}" FontStyle="Italic" FontSize="11"/>
                                     </VisualBrush.Visual>
                                 </VisualBrush>
                             </TextBox.Resources>
@@ -250,10 +251,10 @@
 
                         <!-- Botones de Selección Rápida y Duplicados -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="🔍 Buscar Duplicados" Style="{StaticResource AccentTintBtn}" Click="BtnFindDuplicates_Click" Margin="0,0,6,0" Padding="12,5" Height="34" ToolTip="Analiza la biblioteca en busca de canciones repetidas y compara bitrates para conservar la mejor versión de calidad"/>
-                            <Button Content="Seleccionar Todo" Style="{StaticResource SecondaryBtn}" Click="BtnSelectAll_Click" Margin="0,0,6,0" Padding="10,5" Height="34"/>
-                            <Button Content="Deseleccionar" Style="{StaticResource SecondaryBtn}" Click="BtnDeselectAll_Click" Margin="0,0,8,0" Padding="10,5" Height="34"/>
-                            <Button Content="🗑️ Borrar Seleccionadas" Style="{StaticResource DangerBtn}" Click="BtnDeleteSelected_Click" Padding="10,5" Height="34" ToolTip="Elimina permanentemente del disco los archivos seleccionados (y la carpeta del artista si queda vacía)"/>
+                            <Button Content="{DynamicResource Str_BtnDuplicates}" Style="{StaticResource AccentTintBtn}" Click="BtnFindDuplicates_Click" Margin="0,0,6,0" Padding="12,5" Height="34" ToolTip="{DynamicResource Str_TipDuplicates}"/>
+                            <Button Content="{DynamicResource Str_BtnSelectAll}" Style="{StaticResource SecondaryBtn}" Click="BtnSelectAll_Click" Margin="0,0,6,0" Padding="10,5" Height="34"/>
+                            <Button Content="{DynamicResource Str_BtnDeselectAll}" Style="{StaticResource SecondaryBtn}" Click="BtnDeselectAll_Click" Margin="0,0,8,0" Padding="10,5" Height="34"/>
+                            <Button Content="{DynamicResource Str_BtnDeleteSelected}" Style="{StaticResource DangerBtn}" Click="BtnDeleteSelected_Click" Padding="10,5" Height="34"/>
                         </StackPanel>
                     </Grid>
 
@@ -271,20 +272,20 @@
                               CellStyle="{StaticResource StudioDataGridCell}">
                         <DataGrid.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="✨ Asistente Todo-en-Uno (Vista Previa)" Click="MenuAssistedWizard_Click" FontWeight="Bold"/>
+                                <MenuItem Header="{DynamicResource Str_CtxWizard}" Click="MenuAssistedWizard_Click" FontWeight="Bold"/>
                                 <Separator/>
-                                <MenuItem Header="▶ Reproducir Canción" Click="MenuPlay_Click"/>
-                                <MenuItem Header="💿 Identificar Álbum y Carátula en Internet" Click="MenuIdentifyAlbum_Click"/>
-                                <MenuItem Header="🔍 Buscar Letra (LRCLIB)" Click="MenuFindLyrics_Click"/>
-                                <MenuItem Header="🔊 Analizar Volumen" Click="MenuAnalyzeVolume_Click"/>
-                                <MenuItem Header="🎚️ Normalizar Volumen" Click="MenuNormalizeVolume_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxPlay}" Click="MenuPlay_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxIdentify}" Click="MenuIdentifyAlbum_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxLyrics}" Click="MenuFindLyrics_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxAnalyzeVol}" Click="MenuAnalyzeVolume_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxNormalizeVol}" Click="MenuNormalizeVolume_Click"/>
                                 <Separator/>
-                                <MenuItem Header="🔄 Sustituir con versión de audio limpia..." Click="MenuReplaceAudio_Click" FontWeight="SemiBold" ToolTip="Busca y descarga una versión de audio sin vídeo oficial ni introducciones, conservando todas las etiquetas originales"/>
+                                <MenuItem Header="{DynamicResource Str_CtxReplaceAudio}" Click="MenuReplaceAudio_Click" FontWeight="SemiBold"/>
                                 <Separator/>
-                                <MenuItem Header="🔍 Buscar Duplicados en Biblioteca..." Click="BtnFindDuplicates_Click"/>
-                                <MenuItem Header="📂 Abrir Carpeta Contenedora" Click="MenuOpenFolder_Click"/>
-                                <MenuItem Header="❌ Quitar de la Lista" Click="MenuRemoveSong_Click"/>
-                                <MenuItem Header="🗑️ Borrar Archivo(s) del Disco..." Click="MenuDeleteSongFiles_Click" Foreground="#DC2626" FontWeight="SemiBold"/>
+                                <MenuItem Header="{DynamicResource Str_CtxDuplicates}" Click="BtnFindDuplicates_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxOpenFolder}" Click="MenuOpenFolder_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxRemove}" Click="MenuRemoveSong_Click"/>
+                                <MenuItem Header="{DynamicResource Str_CtxDelete}" Click="MenuDeleteSongFiles_Click" Foreground="#DC2626" FontWeight="SemiBold"/>
                             </ContextMenu>
                         </DataGrid.ContextMenu>
 
@@ -300,7 +301,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Miniatura Carátula -->
-                            <DataGridTemplateColumn Header="Carátula" Width="60">
+                            <DataGridTemplateColumn Header="{DynamicResource Str_ColCover}" Width="68">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Width="34" Height="34" CornerRadius="6" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" HorizontalAlignment="Center">
@@ -310,16 +311,16 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="190" FontWeight="SemiBold"/>
-                            <DataGridTextColumn Header="Artista" Binding="{Binding Artist}" Width="150"/>
-                            <DataGridTextColumn Header="Álbum" Binding="{Binding Album}" Width="140"/>
-                            <DataGridTextColumn Header="Pista" Binding="{Binding Track}" Width="45"/>
-                            <DataGridTextColumn Header="Año" Binding="{Binding Year}" Width="50"/>
-                            <DataGridTextColumn Header="Duración" Binding="{Binding Duration}" Width="65"/>
-                            <DataGridTextColumn Header="Bitrate" Binding="{Binding Bitrate, StringFormat={}{0}k}" Width="65"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColTitle}" Binding="{Binding Title}" Width="190" FontWeight="SemiBold"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColArtist}" Binding="{Binding Artist}" Width="150"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColAlbum}" Binding="{Binding Album}" Width="140"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColTrack}" Binding="{Binding Track}" Width="45"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColYear}" Binding="{Binding Year}" Width="50"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColDuration}" Binding="{Binding Duration}" Width="65"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColBitrate}" Binding="{Binding Bitrate, StringFormat={}{0}k}" Width="65"/>
 
                             <!-- Estado de Letra (Badge Moderno) -->
-                            <DataGridTemplateColumn Header="Letra" Width="95">
+                            <DataGridTemplateColumn Header="{DynamicResource Str_ColLyrics}" Width="95">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border CornerRadius="12" Padding="8,3" HorizontalAlignment="Center">
@@ -353,11 +354,22 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="Volumen" Binding="{Binding VolumeInfo}" Width="130"/>
-                            <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="100"/>
-                            <DataGridTextColumn Header="Archivo" Binding="{Binding FileName}" Width="150" Foreground="{StaticResource BrushTextMuted}"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColVolume}" Binding="{Binding VolumeInfo}" Width="130"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColStatus}" Binding="{Binding Status}" Width="100"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColFile}" Binding="{Binding FileName}" Width="150" Foreground="{StaticResource BrushTextMuted}"/>
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <!-- Estado vacío / Bienvenida -->
+                    <Border x:Name="EmptyStatePanel" Grid.Row="1" Background="#F8FAFC" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1"
+                            CornerRadius="10" Padding="30" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel HorizontalAlignment="Center" MaxWidth="380">
+                            <TextBlock Text="🎵" FontSize="38" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                            <TextBlock Text="{DynamicResource Str_EmptyTitle}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource BrushTextTitle}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                            <TextBlock Text="{DynamicResource Str_EmptySub}" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,16"/>
+                            <Button Content="{DynamicResource Str_BtnAddFolder}" Style="{StaticResource PrimaryBtn}" Click="BtnAddFolder_Click" HorizontalAlignment="Center" Padding="18,9"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -386,14 +398,14 @@
                                 </Border>
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                                    <TextBlock x:Name="TxtDetailSongName" Text="Selecciona una canción" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushTextTitle}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="TxtDetailFileName" Text="Para editar metadatos, letras o volumen" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="TxtDetailSongName" Text="{DynamicResource Str_DetailSelectSong}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushTextTitle}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="TxtDetailFileName" Text="{DynamicResource Str_DetailSubtitle}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
                                     
                                     <WrapPanel>
-                                        <Button Content="📷 Cambiar..." Style="{StaticResource SecondaryBtn}" Click="BtnChangeCover_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
-                                        <Button Content="Quitar" Style="{StaticResource GhostBtn}" Click="BtnRemoveCover_Click" Padding="6,3" FontSize="10" Margin="0,0,4,0"/>
-                                        <Button Content="💿 Identificar" Style="{StaticResource PrimaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
-                                        <Button Content="🗑️ Borrar..." Style="{StaticResource DangerBtn}" Click="BtnDeleteCurrentSong_Click" Padding="8,3" FontSize="10" ToolTip="Elimina este archivo MP3 del disco y su carpeta si queda vacía"/>
+                                        <Button Content="{DynamicResource Str_BtnChangeCover}" Style="{StaticResource SecondaryBtn}" Click="BtnChangeCover_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
+                                        <Button Content="{DynamicResource Str_BtnRemoveCover}" Style="{StaticResource GhostBtn}" Click="BtnRemoveCover_Click" Padding="6,3" FontSize="10" Margin="0,0,4,0"/>
+                                        <Button Content="{DynamicResource Str_BtnIdentifySingle}" Style="{StaticResource PrimaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
+                                        <Button Content="{DynamicResource Str_BtnDeleteSingle}" Style="{StaticResource DangerBtn}" Click="BtnDeleteCurrentSong_Click" Padding="8,3" FontSize="10"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Grid>
@@ -403,12 +415,12 @@
                         <TabControl Background="#FFFFFF" BorderThickness="0" Margin="0,0,0,0">
                             
                             <!-- 1. PESTAÑA METADATOS -->
-                            <TabItem Header="🏷️ Metadatos">
+                            <TabItem Header="{DynamicResource Str_TabMetadata}">
                                 <StackPanel Margin="0,10,0,0">
-                                    <TextBlock Text="Título de la Canción:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblSongTitle}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditTitle" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
 
-                                    <TextBlock Text="Artista / Intérprete:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblArtist}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditArtist" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
 
                                     <Grid Margin="0,0,0,2">
@@ -416,8 +428,8 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="Álbum:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="🔍 Otras Opciones..." Style="{StaticResource SecondaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="6,2" FontSize="10" ToolTip="Ver y elegir entre diferentes opciones o álbumes encontrados"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Str_LblAlbum}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnOtherOptions}" Style="{StaticResource SecondaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="6,2" FontSize="10"/>
                                     </Grid>
                                     <TextBox x:Name="TxtEditAlbum" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,0,0,8"/>
 
@@ -429,55 +441,55 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0" Margin="0,0,4,0">
-                                            <TextBlock Text="Pista:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                            <TextBlock Text="{DynamicResource Str_LblTrack}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                             <TextBox x:Name="TxtEditTrack" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="2,0,2,0">
-                                            <TextBlock Text="Total:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                            <TextBlock Text="{DynamicResource Str_LblTotal}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                             <TextBox x:Name="TxtEditTrackTotal" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="4,0,0,0">
-                                            <TextBlock Text="Año:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                            <TextBlock Text="{DynamicResource Str_LblYear}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                             <TextBox x:Name="TxtEditYear" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <TextBlock Text="Género Musical:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblGenre}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditGenre" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
 
-                                    <TextBlock Text="Comentarios:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblComments}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditComment" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,14"/>
 
-                                    <Button Content="💾 Guardar Metadatos en Archivo" Style="{StaticResource PrimaryBtn}" 
+                                    <Button Content="{DynamicResource Str_BtnSaveSingle}" Style="{StaticResource PrimaryBtn}" 
                                             Click="BtnSaveSingleSong_Click" HorizontalAlignment="Stretch" Padding="14,9"/>
                                 </StackPanel>
                             </TabItem>
 
                             <!-- 2. PESTAÑA LETRAS (LYRICS) -->
-                            <TabItem Header="🎵 Letras">
+                            <TabItem Header="{DynamicResource Str_TabLyrics}">
                                 <StackPanel Margin="0,10,0,0">
                                     <Grid Margin="0,0,0,10">
-                                        <Button Content="🔍 Buscar en LRCLIB" Style="{StaticResource PurpleBtn}" 
+                                        <Button Content="{DynamicResource Str_BtnSearchLyricsSingle}" Style="{StaticResource PurpleBtn}" 
                                                 Click="BtnSearchSingleLyrics_Click" HorizontalAlignment="Left" Padding="12,5"/>
-                                        <Button Content="📄 Exportar .LRC" Style="{StaticResource SecondaryBtn}" 
+                                        <Button Content="{DynamicResource Str_BtnExportLrc}" Style="{StaticResource SecondaryBtn}" 
                                                 Click="BtnExportLrc_Click" HorizontalAlignment="Right" Padding="12,5"/>
                                     </Grid>
 
-                                    <TextBlock Text="Letra sincronizada o texto (almacenada en tag USLT):" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="USLT:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditLyrics" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus"
                                              Height="230" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" 
                                              TextWrapping="Wrap" Margin="0,4,0,14" FontFamily="Consolas, Segoe UI"
                                              VerticalContentAlignment="Top" Padding="10,8"/>
 
-                                    <Button Content="💾 Guardar Letra en MP3" Style="{StaticResource ActionBtn}" 
+                                    <Button Content="{DynamicResource Str_BtnSaveLyrics}" Style="{StaticResource ActionBtn}" 
                                             Click="BtnSaveSingleLyrics_Click" HorizontalAlignment="Stretch" Padding="14,8"/>
                                 </StackPanel>
                             </TabItem>
 
                             <!-- 3. PESTAÑA RENOMBRADO -->
-                            <TabItem Header="✏️ Renombrar">
+                            <TabItem Header="{DynamicResource Str_TabRename}">
                                 <StackPanel Margin="0,10,0,0">
-                                    <TextBlock Text="Patrón de Renombrado:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblRenamePattern}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <ComboBox x:Name="CmbRenamePattern" Margin="0,4,0,10" SelectionChanged="CmbRenamePattern_SelectionChanged" Padding="8,6" Height="34">
                                         <ComboBoxItem Content="{}{Artist} - {Title} (ft.)" IsSelected="True"/>
                                         <ComboBoxItem Content="{}{Artist} - {Title}"/>
@@ -486,40 +498,40 @@
                                         <ComboBoxItem Content="{}{Album} - {Track} - {Title}"/>
                                     </ComboBox>
 
-                                    <TextBlock Text="Vista previa del nuevo nombre de archivo:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="Preview:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtRenamePreview" Style="{StaticResource ModernTextBox}" IsReadOnly="True" Background="{StaticResource BrushSubtleBg}" Margin="0,4,0,12"/>
 
-                                    <CheckBox x:Name="ChkMoveToArtistFolder" Content="📁 Organizar en subcarpeta del Artista (crear si no existe)" IsChecked="True" FontSize="11" Margin="0,0,0,14"/>
+                                    <CheckBox x:Name="ChkMoveToArtistFolder" Content="📁 [Artist]" IsChecked="True" FontSize="11" Margin="0,0,0,14"/>
 
-                                    <Button Content="✏️ Renombrar Archivo en Disco" Style="{StaticResource PrimaryBtn}" 
+                                    <Button Content="{DynamicResource Str_BtnApplyRenameSingle}" Style="{StaticResource PrimaryBtn}" 
                                             Click="BtnApplyRenameSingle_Click" HorizontalAlignment="Stretch" Padding="14,9"/>
                                 </StackPanel>
                             </TabItem>
 
                             <!-- 4. PESTAÑA NORMALIZACIÓN DE VOLUMEN -->
-                            <TabItem Header="🔊 Volumen">
+                            <TabItem Header="{DynamicResource Str_TabVolume}">
                                 <StackPanel Margin="0,10,0,0">
                                     <Border Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
                                         <StackPanel>
-                                            <TextBlock Text="Estadísticas de Sonoridad:" FontWeight="Bold" FontSize="11" Foreground="{StaticResource BrushTextTitle}"/>
-                                            <TextBlock x:Name="TxtVolumeAnalysis" Text="Haz clic en 'Analizar Volumen' para calcular dB y LUFS" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="LUFS / dB:" FontWeight="Bold" FontSize="11" Foreground="{StaticResource BrushTextTitle}"/>
+                                            <TextBlock x:Name="TxtVolumeAnalysis" Text="—" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Button Content="🔍 Analizar Sonoridad de Esta Canción" Style="{StaticResource SecondaryBtn}" 
+                                    <Button Content="{DynamicResource Str_BtnAnalyzeSingleVol}" Style="{StaticResource SecondaryBtn}" 
                                             Click="BtnAnalyzeSingleVolume_Click" Margin="0,0,0,12" HorizontalAlignment="Stretch" Padding="10,6"/>
 
-                                    <TextBlock Text="Nivel Objetivo de Normalización:" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBlock Text="{DynamicResource Str_LblTargetVol}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <ComboBox x:Name="CmbTargetVolume" Margin="0,4,0,10" Padding="8,6" Height="34">
-                                        <ComboBoxItem Content="Estándar ReplayGain (89 dB / -14 LUFS) [Recomendado]" IsSelected="True"/>
-                                        <ComboBoxItem Content="Nivel Alto para Coche / Móvil (93 dB / -11 LUFS)"/>
-                                        <ComboBoxItem Content="Dinámica Alta / Acústico (86 dB / -18 LUFS)"/>
+                                        <ComboBoxItem Content="ReplayGain (-14 LUFS)" IsSelected="True"/>
+                                        <ComboBoxItem Content="-11 LUFS"/>
+                                        <ComboBoxItem Content="-18 LUFS"/>
                                     </ComboBox>
 
-                                    <CheckBox x:Name="ChkUseLoudnorm" Content="Utilizar algoritmo psicoacústico EBU R128 (Loudnorm)" 
+                                    <CheckBox x:Name="ChkUseLoudnorm" Content="{DynamicResource Str_ChkLoudnorm}" 
                                               IsChecked="True" FontSize="11" Margin="0,0,0,14"/>
 
-                                    <Button Content="🎚️ Normalizar Volumen de Esta Canción" Style="{StaticResource PrimaryBtn}" 
+                                    <Button Content="{DynamicResource Str_BtnNormalizeSingle}" Style="{StaticResource PrimaryBtn}" 
                                             Click="BtnNormalizeSingleVolume_Click" HorizontalAlignment="Stretch" Padding="14,9"/>
                                 </StackPanel>
                             </TabItem>
@@ -552,19 +564,19 @@
                     </Border>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtNowPlayingTitle" Text="Sin reproducción activa" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextTitle}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="TxtNowPlayingArtist" Text="Doble clic en una fila para escuchar previa" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="TxtNowPlayingTitle" Text="{DynamicResource Str_PlayerIdleTitle}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="TxtNowPlayingArtist" Text="{DynamicResource Str_PlayerIdleSub}" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Grid>
 
                 <!-- 5.2 Controles Centrales de Transporte -->
                 <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="460">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
-                        <Button x:Name="BtnPlayPause" Width="34" Height="34" Style="{StaticResource PrimaryBtn}" Click="BtnPlayPause_Click" Padding="0" Margin="0,0,8,0" ToolTip="Reproducir / Pausar">
+                        <Button x:Name="BtnPlayPause" Width="34" Height="34" Style="{StaticResource PrimaryBtn}" Click="BtnPlayPause_Click" Padding="0" Margin="0,0,8,0" ToolTip="{DynamicResource Str_TipPlayPause}">
                             <Path x:Name="PathPlayPause" Fill="#FFFFFF" Stretch="Uniform" Width="12" Height="12" Margin="1,0,0,0"
                                   Data="M 4 2 L 18 10 L 4 18 Z" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
-                        <Button x:Name="BtnStop" Width="32" Height="32" Style="{StaticResource SecondaryBtn}" Click="BtnStop_Click" Padding="0" ToolTip="Detener reproducción">
+                        <Button x:Name="BtnStop" Width="32" Height="32" Style="{StaticResource SecondaryBtn}" Click="BtnStop_Click" Padding="0" ToolTip="{DynamicResource Str_TipStop}">
                             <Path Fill="{StaticResource BrushTextBody}" Stretch="Uniform" Width="10" Height="10"
                                   Data="M 3 3 H 15 V 15 H 3 Z" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>

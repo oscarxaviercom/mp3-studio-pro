@@ -64,6 +64,14 @@ namespace MP3StudioPro
             TxtWindowTitle.Text = $"🔄 Sustituir — {artist} · {title}";
             // Búsqueda inicial automática: artista + título + audio
             TxtQuery.Text = $"{artist} {title} audio".Trim();
+
+            CmbQuality.SelectedIndex = SettingsService.Current.DefaultConvertBitrate switch
+            {
+                128 => 0,
+                256 => 2,
+                320 => 3,
+                _ => 1
+            };
         }
 
         // ─── Búsqueda ─────────────────────────────────────────────────────────────

@@ -1,0 +1,144 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- MainWindow Header & Toolbar -->
+    <sys:String x:Key="Str_AppSubtitle">Professional MP3 library manager: official album matching, HD covers, synced lyrics, duplicate finder and normalization</sys:String>
+    <sys:String x:Key="Str_BtnSettings">⚙️ Settings</sys:String>
+    <sys:String x:Key="Str_BtnHelp">📖 Guide &amp; Help</sys:String>
+
+    <sys:String x:Key="Str_BtnAddFiles">➕ Add MP3</sys:String>
+    <sys:String x:Key="Str_TipAddFiles">Add individual MP3 files to the library</sys:String>
+    <sys:String x:Key="Str_BtnAddFolder">📁 Add Folder</sys:String>
+    <sys:String x:Key="Str_TipAddFolder">Add all songs from a folder and its subfolders</sys:String>
+    <sys:String x:Key="Str_BtnRefresh">🔄 Refresh</sys:String>
+    <sys:String x:Key="Str_TipRefresh">Sync the list with disk: add new songs and remove deleted ones (F5)</sys:String>
+    <sys:String x:Key="Str_BtnClear">🧹 Clear</sys:String>
+    <sys:String x:Key="Str_TipClear">Remove all songs from the current list</sys:String>
+
+    <sys:String x:Key="Str_BtnBatchAlbum">💿 Album &amp; Cover</sys:String>
+    <sys:String x:Key="Str_TipBatchAlbum">Identify official album, year, genre and download HD cover art for selected songs</sys:String>
+    <sys:String x:Key="Str_BtnAutoTags">🏷️ Auto-Tags</sys:String>
+    <sys:String x:Key="Str_TipAutoTags">Smartly infer Artist and Title from the file name</sys:String>
+    <sys:String x:Key="Str_BtnBatchLyrics">🎵 Find Lyrics</sys:String>
+    <sys:String x:Key="Str_TipBatchLyrics">Search and embed synced or plain lyrics for all selected songs</sys:String>
+    <sys:String x:Key="Str_BtnSaveAll">💾 Save Changes</sys:String>
+    <sys:String x:Key="Str_TipSaveAll">Save all edited metadata directly into the MP3 files</sys:String>
+
+    <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analyze Volume</sys:String>
+    <sys:String x:Key="Str_TipAnalyzeVol">Analyze loudness in dB and LUFS for selected songs</sys:String>
+    <sys:String x:Key="Str_BtnNormalizeVol">🎚️ Normalize Volume</sys:String>
+    <sys:String x:Key="Str_TipNormalizeVol">Apply EBU R128 psychoacoustic volume normalization without dynamic loss</sys:String>
+    <sys:String x:Key="Str_BtnRenameFiles">✏️ Rename Files</sys:String>
+    <sys:String x:Key="Str_TipRenameFiles">Apply a clean naming pattern to files on disk</sys:String>
+    <sys:String x:Key="Str_BtnConvertBitrateFmt">📉 Convert to {0}k</sys:String>
+    <sys:String x:Key="Str_TipConvertBitrateFmt">Re-encode selected songs with a different bitrate to {0} kbps, preserving tags and cover art</sys:String>
+
+    <!-- Search & Action Bar -->
+    <sys:String x:Key="Str_SearchHint">🔍 Filter library by title, artist or album...</sys:String>
+    <sys:String x:Key="Str_BtnDuplicates">🔍 Find Duplicates</sys:String>
+    <sys:String x:Key="Str_TipDuplicates">Scan library for duplicate songs and compare bitrates to keep the best quality</sys:String>
+    <sys:String x:Key="Str_BtnSelectAll">Select All</sys:String>
+    <sys:String x:Key="Str_BtnDeselectAll">Deselect</sys:String>
+    <sys:String x:Key="Str_BtnDeleteSelected">🗑️ Delete Selected</sys:String>
+
+    <!-- DataGrid Columns & ContextMenu -->
+    <sys:String x:Key="Str_ColCover">Cover</sys:String>
+    <sys:String x:Key="Str_ColTitle">Title</sys:String>
+    <sys:String x:Key="Str_ColArtist">Artist</sys:String>
+    <sys:String x:Key="Str_ColAlbum">Album</sys:String>
+    <sys:String x:Key="Str_ColTrack">Track</sys:String>
+    <sys:String x:Key="Str_ColYear">Year</sys:String>
+    <sys:String x:Key="Str_ColDuration">Duration</sys:String>
+    <sys:String x:Key="Str_ColBitrate">Bitrate</sys:String>
+    <sys:String x:Key="Str_ColLyrics">Lyrics</sys:String>
+    <sys:String x:Key="Str_ColVolume">Volume</sys:String>
+    <sys:String x:Key="Str_ColStatus">Status</sys:String>
+    <sys:String x:Key="Str_ColFile">File</sys:String>
+
+    <sys:String x:Key="Str_CtxWizard">✨ All-in-One Wizard (Preview)</sys:String>
+    <sys:String x:Key="Str_CtxPlay">▶ Play Song</sys:String>
+    <sys:String x:Key="Str_CtxIdentify">💿 Identify Album &amp; Cover Online</sys:String>
+    <sys:String x:Key="Str_CtxLyrics">🔍 Find Lyrics (LRCLIB)</sys:String>
+    <sys:String x:Key="Str_CtxAnalyzeVol">🔊 Analyze Volume</sys:String>
+    <sys:String x:Key="Str_CtxNormalizeVol">🎚️ Normalize Volume</sys:String>
+    <sys:String x:Key="Str_CtxReplaceAudio">🔄 Replace with clean audio version...</sys:String>
+    <sys:String x:Key="Str_CtxDuplicates">🔍 Find Duplicates in Library...</sys:String>
+    <sys:String x:Key="Str_CtxOpenFolder">📂 Open Containing Folder</sys:String>
+    <sys:String x:Key="Str_CtxRemove">❌ Remove from List</sys:String>
+    <sys:String x:Key="Str_CtxDelete">🗑️ Delete File(s) from Disk...</sys:String>
+
+    <!-- Detail Panel -->
+    <sys:String x:Key="Str_DetailSelectSong">Select a song</sys:String>
+    <sys:String x:Key="Str_DetailSubtitle">To edit metadata, lyrics or volume</sys:String>
+    <sys:String x:Key="Str_BtnChangeCover">📷 Change...</sys:String>
+    <sys:String x:Key="Str_BtnRemoveCover">Remove</sys:String>
+    <sys:String x:Key="Str_BtnIdentifySingle">💿 Identify</sys:String>
+    <sys:String x:Key="Str_BtnDeleteSingle">🗑️ Delete...</sys:String>
+
+    <sys:String x:Key="Str_TabMetadata">🏷️ Metadata</sys:String>
+    <sys:String x:Key="Str_TabLyrics">🎵 Lyrics</sys:String>
+    <sys:String x:Key="Str_TabRename">✏️ Rename</sys:String>
+    <sys:String x:Key="Str_TabVolume">🔊 Volume</sys:String>
+
+    <sys:String x:Key="Str_LblSongTitle">Song Title:</sys:String>
+    <sys:String x:Key="Str_LblArtist">Artist / Performer:</sys:String>
+    <sys:String x:Key="Str_LblAlbum">Album:</sys:String>
+    <sys:String x:Key="Str_BtnOtherOptions">🔍 Other Options...</sys:String>
+    <sys:String x:Key="Str_LblTrack">Track:</sys:String>
+    <sys:String x:Key="Str_LblTotal">Total:</sys:String>
+    <sys:String x:Key="Str_LblYear">Year:</sys:String>
+    <sys:String x:Key="Str_LblGenre">Genre:</sys:String>
+    <sys:String x:Key="Str_LblComments">Comments:</sys:String>
+    <sys:String x:Key="Str_BtnSaveSingle">💾 Save Metadata to File</sys:String>
+
+    <sys:String x:Key="Str_BtnSearchLyricsSingle">🔍 Search LRCLIB</sys:String>
+    <sys:String x:Key="Str_BtnExportLrc">💾 Export .LRC</sys:String>
+    <sys:String x:Key="Str_BtnSaveLyrics">💾 Save Lyrics to MP3 File</sys:String>
+
+    <sys:String x:Key="Str_LblRenamePattern">Rename Pattern (Variables):</sys:String>
+    <sys:String x:Key="Str_BtnApplyRenameSingle">✏️ Apply Rename to File</sys:String>
+
+    <sys:String x:Key="Str_BtnAnalyzeSingleVol">🔊 Analyze Current Volume (FFmpeg)</sys:String>
+    <sys:String x:Key="Str_LblTargetVol">Target Normalization Level:</sys:String>
+    <sys:String x:Key="Str_ChkLoudnorm">Use EBU R128 psychoacoustic algorithm (loudnorm)</sys:String>
+    <sys:String x:Key="Str_BtnNormalizeSingle">🎚️ Normalize This Song's Volume</sys:String>
+    <sys:String x:Key="Str_PlayerNone">No song playing</sys:String>
+    <sys:String x:Key="Str_PlayerIdleTitle">No active playback</sys:String>
+    <sys:String x:Key="Str_PlayerIdleSub">Double-click a row to preview</sys:String>
+    <sys:String x:Key="Str_TipPlayPause">Play / Pause</sys:String>
+    <sys:String x:Key="Str_TipStop">Stop playback</sys:String>
+    <sys:String x:Key="Str_EmptyTitle">Your library is empty</sys:String>
+    <sys:String x:Key="Str_EmptySub">Drag &amp; drop MP3 files or folders here, or click the button below to load your music.</sys:String>
+
+    <!-- SettingsWindow -->
+    <sys:String x:Key="Str_SettingsWinTitle">⚙️ Settings — MP3 Studio Pro</sys:String>
+    <sys:String x:Key="Str_SettingsHeader">⚙️ MP3 Studio Pro Settings</sys:String>
+    <sys:String x:Key="Str_SettingsSubheader">Configure your music library, default preferences, external tools and updates.</sys:String>
+    <sys:String x:Key="Str_SettingsSecLibrary">📁 Music Library Location</sys:String>
+    <sys:String x:Key="Str_BtnBrowse">Browse...</sys:String>
+    <sys:String x:Key="Str_ChkAutoLoadLib">Automatically load music library on startup (if no cache)</sys:String>
+    <sys:String x:Key="Str_BtnClearCache">🧹 Clear cache</sys:String>
+    <sys:String x:Key="Str_SettingsSecPrefs">🎛️ General Preferences</sys:String>
+    <sys:String x:Key="Str_LblLanguage">Interface language:</sys:String>
+    <sys:String x:Key="Str_LblRegion">Search region (Apple Music):</sys:String>
+    <sys:String x:Key="Str_LblDefaultBitrate">Default convert bitrate:</sys:String>
+    <sys:String x:Key="Str_LblDefaultVol">Target normalization level:</sys:String>
+    <sys:String x:Key="Str_SettingsSecTools">🛠️ External Tools (FFmpeg &amp; yt-dlp)</sys:String>
+    <sys:String x:Key="Str_SettingsToolsDesc">Required for volume normalization, bitrate conversion and clean YouTube audio replacement.</sys:String>
+    <sys:String x:Key="Str_BtnLocate">Locate...</sys:String>
+    <sys:String x:Key="Str_SettingsSecUpdates">🚀 Updates (GitHub)</sys:String>
+    <sys:String x:Key="Str_BtnCheckUpdates">🔄 Check for updates</sys:String>
+    <sys:String x:Key="Str_ChkAutoUpdates">Automatically check for updates on startup</sys:String>
+    <sys:String x:Key="Str_BtnCancel">Cancel</sys:String>
+    <sys:String x:Key="Str_BtnSaveSettings">💾 Save Settings</sys:String>
+
+    <!-- Common Messages -->
+    <sys:String x:Key="Str_MsgNotice">Notice</sys:String>
+    <sys:String x:Key="Str_MsgNoSongsSelected">Please select the songs you want to process.</sys:String>
+    <sys:String x:Key="Str_MsgNoFfmpeg">FFmpeg was not found. You can download it automatically from ⚙️ Settings.</sys:String>
+    <sys:String x:Key="Str_MsgNoYtDlp">yt-dlp was not found. You can download it automatically from ⚙️ Settings.</sys:String>
+    <sys:String x:Key="Str_StatusSummaryFmt">Library: {0} songs | {1} selected</sys:String>
+    <sys:String x:Key="Str_ConvertingBitrateFmt">Converting to {0}k ({1}/{2}): {3}...</sys:String>
+
+</ResourceDictionary>

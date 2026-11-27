@@ -1,31 +1,23 @@
-# Build results
+# .NET / Visual Studio / Rider
 bin/
 obj/
 publish/
-[Dd]ebug/
-[Rr]elease/
-x64/
-x86/
+.vs/
+.idea/
+*.user
+*.suo
+*.cache
 
-# Compiled binaries in root
+# Compiled binaries in root (release artifacts belong in GitHub Releases)
 *.exe
 *.dll
 *.pdb
 *.deps.json
 *.runtimeconfig.json
+*.zip
 
-# Visual Studio / Rider / VS Code
-.vs/
-.idea/
-.vscode/
-*.user
-*.suo
-*.sln.docstates
-*.DotSettings.user
-
-# OS / Temp
-Thumbs.db
-Desktop.ini
-.DS_Store
+# Local logs & temp files
+Log.txt
 *.log
 *.tmp
+*.part
