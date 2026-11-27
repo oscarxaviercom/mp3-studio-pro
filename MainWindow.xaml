@@ -38,8 +38,23 @@
                     <ControlTemplate TargetType="DataGridColumnHeader">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" 
                                 BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <Path x:Name="SortArrow" Width="8" Height="5" Margin="6,1,0,0" Stretch="Uniform"
+                                      Fill="{StaticResource BrushPrimary}" Visibility="Collapsed"
+                                      Data="M 0 4 L 4 0 L 8 4 Z"/>
+                            </StackPanel>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="SortDirection" Value="Ascending">
+                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="SortArrow" Property="Data" Value="M 0 4 L 4 0 L 8 4 Z"/>
+                            </Trigger>
+                            <Trigger Property="SortDirection" Value="Descending">
+                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="SortArrow" Property="Data" Value="M 0 0 L 4 4 L 8 0 Z"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -146,11 +161,11 @@
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1" Padding="18,7">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3.2*"/>
+                    <ColumnDefinition Width="3.1*"/>
                     <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="4.0*"/>
+                    <ColumnDefinition Width="4.9*"/>
                     <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="3.8*"/>
+                    <ColumnDefinition Width="3.0*"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- GRUPO 1: BIBLIOTECA / ARCHIVOS -->
@@ -173,31 +188,31 @@
                 <Border Grid.Column="2" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="4,3">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.25*"/>
-                            <ColumnDefinition Width="0.9*"/>
-                            <ColumnDefinition Width="1.0*"/>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="0.85*"/>
                             <ColumnDefinition Width="0.95*"/>
+                            <ColumnDefinition Width="0.95*"/>
+                            <ColumnDefinition Width="1.0*"/>
                         </Grid.ColumnDefinitions>
                         <Button Grid.Column="0" Content="{DynamicResource Str_BtnBatchAlbum}" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnBatchIdentifyAlbum_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchAlbum}"/>
                         <Button Grid.Column="1" Content="{DynamicResource Str_BtnAutoTags}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAutoTags_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAutoTags}"/>
                         <Button Grid.Column="2" Content="{DynamicResource Str_BtnBatchLyrics}" Style="{StaticResource PurpleBtn}" Height="32" Padding="2,0" Click="BtnBatchLyrics_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchLyrics}"/>
-                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnSaveAll}" Style="{StaticResource ActionBtn}" Height="32" Padding="2,0" Click="BtnSaveAll_Click" ToolTip="{DynamicResource Str_TipSaveAll}"/>
+                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnSaveAll}" Style="{StaticResource ActionBtn}" Height="32" Padding="2,0" Click="BtnSaveAll_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipSaveAll}"/>
+                        <Button Grid.Column="4" Content="{DynamicResource Str_BtnRenameFiles}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" ToolTip="{DynamicResource Str_TipRenameFiles}"/>
                     </Grid>
                 </Border>
 
-                <!-- GRUPO 3: AUDIO & ORGANIZACIÓN -->
+                <!-- GRUPO 3: AUDIO -->
                 <Border Grid.Column="4" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="4,3">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.05*"/>
                             <ColumnDefinition Width="1.15*"/>
-                            <ColumnDefinition Width="1.05*"/>
                             <ColumnDefinition Width="0.95*"/>
                         </Grid.ColumnDefinitions>
                         <Button Grid.Column="0" Content="{DynamicResource Str_BtnAnalyzeVol}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchAnalyzeVolume_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAnalyzeVol}"/>
                         <Button Grid.Column="1" Content="{DynamicResource Str_BtnNormalizeVol}" Style="{StaticResource AccentTintBtn}" Height="32" Padding="2,0" Click="BtnBatchNormalize_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipNormalizeVol}"/>
-                        <Button Grid.Column="2" Content="{DynamicResource Str_BtnRenameFiles}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipRenameFiles}"/>
-                        <Button x:Name="BtnBatchConvertBitrate" Grid.Column="3" Content="📉 Pasar a 192k" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchConvert192_Click" ToolTip="Re-codifica al bitrate configurado en Ajustes"/>
+                        <Button x:Name="BtnBatchConvertBitrate" Grid.Column="2" Content="📉 Pasar a 192k" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchConvert192_Click" ToolTip="Re-codifica al bitrate configurado en Ajustes"/>
                     </Grid>
                 </Border>
             </Grid>
@@ -264,6 +279,7 @@
                               SelectionChanged="GridSongs_SelectionChanged"
                               MouseDoubleClick="GridSongs_MouseDoubleClick"
                               PreviewKeyDown="GridSongs_PreviewKeyDown"
+                              CellEditEnding="GridSongs_CellEditEnding"
                               HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                               HorizontalGridLinesBrush="#F1F5F9" Background="#FFFFFF"
                               BorderThickness="0" RowHeight="44"
@@ -316,8 +332,8 @@
                             <DataGridTextColumn Header="{DynamicResource Str_ColAlbum}" Binding="{Binding Album}" Width="140"/>
                             <DataGridTextColumn Header="{DynamicResource Str_ColTrack}" Binding="{Binding Track}" Width="45"/>
                             <DataGridTextColumn Header="{DynamicResource Str_ColYear}" Binding="{Binding Year}" Width="50"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColDuration}" Binding="{Binding Duration}" Width="65"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColBitrate}" Binding="{Binding Bitrate, StringFormat={}{0}k}" Width="65"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColDuration}" Binding="{Binding Duration}" Width="65" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColBitrate}" Binding="{Binding Bitrate, StringFormat={}{0}k}" Width="65" IsReadOnly="True"/>
 
                             <!-- Estado de Letra (Badge Moderno) -->
                             <DataGridTemplateColumn Header="{DynamicResource Str_ColLyrics}" Width="95">
@@ -354,9 +370,9 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="{DynamicResource Str_ColVolume}" Binding="{Binding VolumeInfo}" Width="130"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColStatus}" Binding="{Binding Status}" Width="100"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColFile}" Binding="{Binding FileName}" Width="150" Foreground="{StaticResource BrushTextMuted}"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColVolume}" Binding="{Binding VolumeInfo}" Width="130" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColStatus}" Binding="{Binding Status}" Width="100" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColFile}" Binding="{Binding FileName}" Width="150" Foreground="{StaticResource BrushTextMuted}" IsReadOnly="True"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
@@ -377,7 +393,7 @@
             <GridSplitter Grid.Column="1" Width="6" Background="Transparent" HorizontalAlignment="Center" Cursor="SizeWE"/>
 
             <!-- PANEL DERECHO: DETALLE, METADATOS, LETRAS Y VOLUMEN -->
-            <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="16">
+            <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="14,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="DetailPanel">
                         
@@ -416,24 +432,17 @@
                             
                             <!-- 1. PESTAÑA METADATOS -->
                             <TabItem Header="{DynamicResource Str_TabMetadata}">
-                                <StackPanel Margin="0,10,0,0">
+                                <StackPanel Margin="0,8,0,0">
                                     <TextBlock Text="{DynamicResource Str_LblSongTitle}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    <TextBox x:Name="TxtEditTitle" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
+                                    <TextBox x:Name="TxtEditTitle" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,6"/>
 
                                     <TextBlock Text="{DynamicResource Str_LblArtist}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    <TextBox x:Name="TxtEditArtist" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
+                                    <TextBox x:Name="TxtEditArtist" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,6"/>
 
-                                    <Grid Margin="0,0,0,2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{DynamicResource Str_LblAlbum}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnOtherOptions}" Style="{StaticResource SecondaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="6,2" FontSize="10"/>
-                                    </Grid>
-                                    <TextBox x:Name="TxtEditAlbum" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,0,0,8"/>
+                                    <TextBlock Text="{DynamicResource Str_LblAlbum}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
+                                    <TextBox x:Name="TxtEditAlbum" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,6"/>
 
-                                    <Grid Margin="0,0,0,8">
+                                    <Grid Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
@@ -442,26 +451,26 @@
 
                                         <StackPanel Grid.Column="0" Margin="0,0,4,0">
                                             <TextBlock Text="{DynamicResource Str_LblTrack}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                            <TextBox x:Name="TxtEditTrack" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
+                                            <TextBox x:Name="TxtEditTrack" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="2,0,2,0">
                                             <TextBlock Text="{DynamicResource Str_LblTotal}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                            <TextBox x:Name="TxtEditTrackTotal" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
+                                            <TextBox x:Name="TxtEditTrackTotal" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                             <TextBlock Text="{DynamicResource Str_LblYear}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                            <TextBox x:Name="TxtEditYear" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,0"/>
+                                            <TextBox x:Name="TxtEditYear" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Grid>
 
                                     <TextBlock Text="{DynamicResource Str_LblGenre}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    <TextBox x:Name="TxtEditGenre" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,8"/>
+                                    <TextBox x:Name="TxtEditGenre" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,6"/>
 
                                     <TextBlock Text="{DynamicResource Str_LblComments}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    <TextBox x:Name="TxtEditComment" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,14"/>
+                                    <TextBox x:Name="TxtEditComment" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,10"/>
 
                                     <Button Content="{DynamicResource Str_BtnSaveSingle}" Style="{StaticResource PrimaryBtn}" 
-                                            Click="BtnSaveSingleSong_Click" HorizontalAlignment="Stretch" Padding="14,9"/>
+                                            Click="BtnSaveSingleSong_Click" HorizontalAlignment="Stretch" Padding="14,8"/>
                                 </StackPanel>
                             </TabItem>
 
@@ -589,7 +598,7 @@
                             <ColumnDefinition Width="42"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TxtCurrentTime" Grid.Column="0" Text="00:00" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
-                        <Slider x:Name="SldPosition" Grid.Column="1" Minimum="0" Maximum="100" Value="0" 
+                        <Slider x:Name="SldPosition" Grid.Column="1" Minimum="0" Maximum="100" Value="0" IsMoveToPointEnabled="True"
                                 ValueChanged="SldPosition_ValueChanged" Margin="8,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TxtTotalTime" Grid.Column="2" Text="00:00" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                     </Grid>
@@ -598,7 +607,7 @@
                 <!-- 5.3 Control de Volumen -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <TextBlock Text="🔊" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}"/>
-                    <Slider x:Name="SldPlayerVolume" Width="110" Minimum="0" Maximum="1" Value="0.8" 
+                    <Slider x:Name="SldPlayerVolume" Width="110" Minimum="0" Maximum="1" Value="0.5" IsMoveToPointEnabled="True"
                             ValueChanged="SldPlayerVolume_ValueChanged" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>

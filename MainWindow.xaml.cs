@@ -860,9 +860,17 @@ namespace MP3StudioPro
                     (s.Album?.ToLowerInvariant().Contains(query) ?? false) ||
                     (s.FileName?.ToLowerInvariant().Contains(query) ?? false));
 
-            foreach (var item in filtered)
+            foreach (var item in filtered
+                .OrderBy(s => s.Artist ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(s => s.Title ?? string.Empty, StringComparer.CurrentCultureIgnoreCase))
             {
                 _displaySongs.Add(item);
+            }
+
+            if (GridSongs?.Columns != null && GridSongs.Columns.Count > 3)
+            {
+                foreach (var col in GridSongs.Columns) col.SortDirection = null;
+                GridSongs.Columns[3].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
             }
 
             UpdateGlobalStatus();
@@ -878,6 +886,27 @@ namespace MP3StudioPro
         {
             foreach (var s in _displaySongs) s.IsSelected = false;
             UpdateGlobalStatus();
+        }
+
+        private void GridSongs_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
+        {
+            if (e.EditAction != System.Windows.Controls.DataGridEditAction.Commit) return;
+            if (e.Row.Item is not SongItem song) return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    if (_playingSong == song) StopPlayback();
+                    song.SaveTags();
+                    if (_currentSong == song) LoadSongIntoDetail(song);
+                    _ = Task.Run(SaveLibraryCache);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al guardar: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private void UpdateGlobalStatus()
