@@ -245,24 +245,29 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Buscador en tiempo real -->
-                        <TextBox x:Name="TxtSearch" Grid.Column="0" TextChanged="TxtSearch_TextChanged" Margin="0,0,12,0" Height="34">
-                            <TextBox.Resources>
-                                <VisualBrush x:Key="HintBrush" TileMode="None" Opacity="0.45" Stretch="None" AlignmentX="Left">
-                                    <VisualBrush.Visual>
-                                        <TextBlock Text="{DynamicResource Str_SearchHint}" FontStyle="Italic" FontSize="11"/>
-                                    </VisualBrush.Visual>
-                                </VisualBrush>
-                            </TextBox.Resources>
-                            <TextBox.Style>
-                                <Style TargetType="TextBox" BasedOn="{StaticResource ModernTextBox}">
-                                    <Style.Triggers>
-                                        <Trigger Property="Text" Value="">
-                                            <Setter Property="Background" Value="{StaticResource HintBrush}"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBox.Style>
-                        </TextBox>
+                        <Grid Grid.Column="0" Margin="0,0,12,0">
+                            <TextBox x:Name="TxtSearch" TextChanged="TxtSearch_TextChanged" Height="34" Padding="10,6,30,6">
+                                <TextBox.Resources>
+                                    <VisualBrush x:Key="HintBrush" TileMode="None" Opacity="0.45" Stretch="None" AlignmentX="Left">
+                                        <VisualBrush.Visual>
+                                            <TextBlock Text="{DynamicResource Str_SearchHint}" FontStyle="Italic" FontSize="11"/>
+                                        </VisualBrush.Visual>
+                                    </VisualBrush>
+                                </TextBox.Resources>
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource ModernTextBox}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="">
+                                                <Setter Property="Background" Value="{StaticResource HintBrush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <Button x:Name="BtnClearSearch" Content="✕" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Margin="0,0,6,0" Padding="0" FontSize="11" Style="{StaticResource GhostBtn}"
+                                    Click="BtnClearSearch_Click" Visibility="Collapsed"/>
+                        </Grid>
 
                         <!-- Botones de Selección Rápida y Duplicados -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -279,6 +284,7 @@
                               SelectionChanged="GridSongs_SelectionChanged"
                               MouseDoubleClick="GridSongs_MouseDoubleClick"
                               PreviewKeyDown="GridSongs_PreviewKeyDown"
+                              PreviewMouseLeftButtonUp="GridSongs_PreviewMouseLeftButtonUp"
                               CellEditEnding="GridSongs_CellEditEnding"
                               HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                               HorizontalGridLinesBrush="#F1F5F9" Background="#FFFFFF"
@@ -331,11 +337,11 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="{DynamicResource Str_ColTitle}" Binding="{Binding Title}" Width="190" FontWeight="SemiBold"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColArtist}" Binding="{Binding Artist}" Width="150"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColAlbum}" Binding="{Binding Album}" Width="140"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColTrack}" Binding="{Binding Track}" Width="45"/>
-                            <DataGridTextColumn Header="{DynamicResource Str_ColYear}" Binding="{Binding Year}" Width="50"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColTitle}" Binding="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Width="190" FontWeight="SemiBold"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColArtist}" Binding="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColAlbum}" Binding="{Binding Album, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColTrack}" Binding="{Binding Track, UpdateSourceTrigger=PropertyChanged}" Width="45"/>
+                            <DataGridTextColumn Header="{DynamicResource Str_ColYear}" Binding="{Binding Year, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
                             <DataGridTextColumn Header="{DynamicResource Str_ColDuration}" Binding="{Binding Duration}" Width="65" IsReadOnly="True"/>
                             <DataGridTextColumn Header="{DynamicResource Str_ColBitrate}" Binding="{Binding Bitrate, StringFormat={}{0}k}" Width="65" IsReadOnly="True"/>
 
@@ -436,7 +442,7 @@
                                     <WrapPanel>
                                         <Button Content="{DynamicResource Str_BtnChangeCover}" Style="{StaticResource SecondaryBtn}" Click="BtnChangeCover_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
                                         <Button Content="{DynamicResource Str_BtnRemoveCover}" Style="{StaticResource GhostBtn}" Click="BtnRemoveCover_Click" Padding="6,3" FontSize="10" Margin="0,0,4,0"/>
-                                        <Button Content="{DynamicResource Str_BtnIdentifySingle}" Style="{StaticResource PrimaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0"/>
+                                        <Button Content="{DynamicResource Str_BtnIdentifySingle}" Style="{StaticResource PrimaryBtn}" Click="BtnIdentifySingleCoverOnly_Click" Padding="8,3" FontSize="10" Margin="0,0,4,0" ToolTip="{DynamicResource Str_TipIdentifySingle}"/>
                                         <Button Content="{DynamicResource Str_BtnDeleteSingle}" Style="{StaticResource DangerBtn}" Click="BtnDeleteCurrentSong_Click" Padding="8,3" FontSize="10"/>
                                     </WrapPanel>
                                 </StackPanel>
@@ -455,8 +461,15 @@
                                     <TextBlock Text="{DynamicResource Str_LblArtist}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
                                     <TextBox x:Name="TxtEditArtist" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,10"/>
 
-                                    <TextBlock Text="{DynamicResource Str_LblAlbum}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    <TextBox x:Name="TxtEditAlbum" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,3,0,10"/>
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Str_LblAlbum}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Str_BtnOtherOptions}" Style="{StaticResource SecondaryBtn}" Click="BtnIdentifySingleAlbum_Click" Padding="6,2" FontSize="10" ToolTip="{DynamicResource Str_TipOtherOptions}"/>
+                                    </Grid>
+                                    <TextBox x:Name="TxtEditAlbum" Style="{StaticResource ModernTextBox}" LostFocus="DetailField_LostFocus" Margin="0,2,0,10"/>
 
                                     <Grid Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>

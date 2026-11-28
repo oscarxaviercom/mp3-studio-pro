@@ -13,9 +13,18 @@ namespace MP3StudioPro
         public MusicCandidate? SelectedCandidate { get; private set; }
         public MusicMatchResult? Result { get; private set; }
 
-        public SelectMatchWindow(string initialTitle, string? initialArtist = null, List<MusicCandidate>? preloadedCandidates = null)
+        public SelectMatchWindow(string initialTitle, string? initialArtist = null, List<MusicCandidate>? preloadedCandidates = null, bool coverOnly = false)
         {
             InitializeComponent();
+
+            if (coverOnly)
+            {
+                Title = "Buscar Carátula — Seleccionar Portada HD";
+                TxtHeaderIcon.Text = "🖼️";
+                TxtHeaderTitle.Text = "Elegir Nueva Carátula en Alta Resolución";
+                TxtHeaderSub.Text = "Solo se actualizará la carátula del MP3; tus metadatos actuales no se modificarán.";
+                BtnConfirm.Content = "✓ Aplicar Solo Carátula";
+            }
 
             string query = !string.IsNullOrWhiteSpace(initialArtist)
                 ? $"{initialArtist} {initialTitle}".Trim()

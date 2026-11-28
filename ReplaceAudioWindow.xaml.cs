@@ -53,6 +53,9 @@ namespace MP3StudioPro
         private readonly string _originalTitle;
         private readonly string _originalArtist;
         private CancellationTokenSource? _cts;
+        private readonly MediaPlayer _previewPlayer = new();
+        private bool _isPreviewPlaying = false;
+        private string? _previewTempFile;
 
         public ReplaceAudioWindow(string filePath, string title, string artist)
         {
@@ -72,6 +75,9 @@ namespace MP3StudioPro
                 320 => 3,
                 _ => 1
             };
+
+            _previewPlayer.MediaEnded += (_, _) => StopPreview();
+            Closing += (_, _) => StopPreview();
         }
 
         // ─── Búsqueda ─────────────────────────────────────────────────────────────
@@ -181,13 +187,103 @@ namespace MP3StudioPro
 
         private void LstResults_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            BtnDownloadReplace.IsEnabled = LstResults.SelectedItem is YtSearchResult;
+            StopPreview();
+            bool hasSelection = LstResults.SelectedItem is YtSearchResult;
+            BtnDownloadReplace.IsEnabled = hasSelection;
+            BtnPreviewAudio.IsEnabled = hasSelection;
+        }
+
+        private async void BtnPreviewAudio_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isPreviewPlaying)
+            {
+                StopPreview();
+                return;
+            }
+
+            if (LstResults.SelectedItem is not YtSearchResult selected) return;
+            string? ytdlp = DownloadService.FindYtDlp();
+            if (string.IsNullOrEmpty(ytdlp) || !File.Exists(ytdlp)) return;
+
+            BtnPreviewAudio.IsEnabled = false;
+            BtnPreviewAudio.Content = "⏳ Cargando...";
+            TxtStatusMsg.Text = "Descargando fragmento de prueba (20s)…";
+
+            try
+            {
+                StopPreview();
+                string tempFile = Path.Combine(Path.GetTempPath(), $"mp3sp_prev_{Guid.NewGuid():N}.mp3");
+                _previewTempFile = tempFile;
+
+                var args = new List<string>
+                {
+                    "--no-playlist", "--no-warnings",
+                    "--download-sections", "*0:00-0:20",
+                    "-x", "--audio-format", "mp3", "--audio-quality", "128K",
+                    "-o", tempFile
+                };
+
+                string? ffmpeg = VolumeService.FindFfmpeg();
+                if (!string.IsNullOrEmpty(ffmpeg) && File.Exists(ffmpeg))
+                {
+                    string? ffDir = Path.GetDirectoryName(ffmpeg);
+                    if (!string.IsNullOrEmpty(ffDir))
+                    {
+                        args.Add("--ffmpeg-location");
+                        args.Add(ffDir);
+                    }
+                }
+                args.Add(selected.Url);
+
+                var res = await ProcessHelper.RunAsync(ytdlp, args, timeoutMs: 25_000);
+
+                if (!res.TimedOut && File.Exists(tempFile) && new FileInfo(tempFile).Length > 1000)
+                {
+                    _previewPlayer.Open(new Uri(tempFile));
+                    _previewPlayer.Volume = 0.5;
+                    _previewPlayer.Play();
+                    _isPreviewPlaying = true;
+                    BtnPreviewAudio.Content = "⏹ Detener previa";
+                    TxtStatusMsg.Text = $"Reproduciendo previa (20s): {selected.Title}";
+                }
+                else
+                {
+                    TxtStatusMsg.Text = "No se pudo obtener la previa de audio.";
+                    BtnPreviewAudio.Content = "▶ Escuchar previa";
+                }
+            }
+            catch
+            {
+                TxtStatusMsg.Text = "Error al reproducir la previa.";
+                BtnPreviewAudio.Content = "▶ Escuchar previa";
+            }
+            finally
+            {
+                BtnPreviewAudio.IsEnabled = LstResults.SelectedItem is YtSearchResult;
+            }
+        }
+
+        private void StopPreview()
+        {
+            if (_isPreviewPlaying)
+            {
+                try { _previewPlayer.Stop(); _previewPlayer.Close(); } catch { }
+                _isPreviewPlaying = false;
+            }
+            if (!string.IsNullOrEmpty(_previewTempFile))
+            {
+                try { if (File.Exists(_previewTempFile)) File.Delete(_previewTempFile); } catch { }
+                _previewTempFile = null;
+            }
+            if (BtnPreviewAudio != null)
+                BtnPreviewAudio.Content = "▶ Escuchar previa";
         }
 
         // ─── Descarga y sustitución ───────────────────────────────────────────────
 
         private async void BtnDownloadReplace_Click(object sender, RoutedEventArgs e)
         {
+            StopPreview();
             if (LstResults.SelectedItem is not YtSearchResult selected) return;
 
             if (selected.IsLikelyVideo)
@@ -312,6 +408,7 @@ namespace MP3StudioPro
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
+            StopPreview();
             _cts?.Cancel();
             Close();
         }

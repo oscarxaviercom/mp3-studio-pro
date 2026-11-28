@@ -73,7 +73,8 @@
     <sys:String x:Key="Str_DetailSubtitle">Pour éditer métadonnées, paroles ou volume</sys:String>
     <sys:String x:Key="Str_BtnChangeCover">📷 Changer...</sys:String>
     <sys:String x:Key="Str_BtnRemoveCover">Retirer</sys:String>
-    <sys:String x:Key="Str_BtnIdentifySingle">💿 Identifier</sys:String>
+    <sys:String x:Key="Str_BtnIdentifySingle">🖼️ Pochette</sys:String>
+    <sys:String x:Key="Str_TipIdentifySingle">Rechercher et appliquer uniquement une nouvelle pochette HD sans modifier vos métadonnées</sys:String>
     <sys:String x:Key="Str_BtnDeleteSingle">🗑️ Supprimer...</sys:String>
 
     <sys:String x:Key="Str_TabMetadata">🏷️ Métadonnées</sys:String>
@@ -84,7 +85,8 @@
     <sys:String x:Key="Str_LblSongTitle">Titre de la chanson :</sys:String>
     <sys:String x:Key="Str_LblArtist">Artiste / Interprète :</sys:String>
     <sys:String x:Key="Str_LblAlbum">Album :</sys:String>
-    <sys:String x:Key="Str_BtnOtherOptions">🔍 Autres options...</sys:String>
+    <sys:String x:Key="Str_BtnOtherOptions">🔍 Chercher Métadonnées...</sys:String>
+    <sys:String x:Key="Str_TipOtherOptions">Rechercher et appliquer album, artiste, année, genre, piste et pochette</sys:String>
     <sys:String x:Key="Str_LblTrack">Piste :</sys:String>
     <sys:String x:Key="Str_LblTotal">Total :</sys:String>
     <sys:String x:Key="Str_LblYear">Année :</sys:String>

@@ -158,18 +158,22 @@
             </Grid>
         </Border>
 
-        <!-- Opciones de formato -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="Calidad de descarga:" FontSize="12" Foreground="#374151"
-                       VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <ComboBox x:Name="CmbQuality" Width="120" Height="30" FontSize="12"
-                      SelectedIndex="1">
-                <ComboBoxItem Content="128 kbps"/>
-                <ComboBoxItem Content="192 kbps"/>
-                <ComboBoxItem Content="256 kbps"/>
-                <ComboBoxItem Content="320 kbps"/>
-            </ComboBox>
-        </StackPanel>
+        <!-- Opciones de formato y previa -->
+        <Grid Grid.Row="3" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Calidad de descarga:" FontSize="12" Foreground="#374151"
+                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbQuality" Width="120" Height="30" FontSize="12"
+                          SelectedIndex="1">
+                    <ComboBoxItem Content="128 kbps"/>
+                    <ComboBoxItem Content="192 kbps"/>
+                    <ComboBoxItem Content="256 kbps"/>
+                    <ComboBoxItem Content="320 kbps"/>
+                </ComboBox>
+            </StackPanel>
+            <Button x:Name="BtnPreviewAudio" Content="▶ Escuchar previa" Style="{StaticResource SecondaryBtn}"
+                    HorizontalAlignment="Right" Height="34" Padding="14,6" Click="BtnPreviewAudio_Click" IsEnabled="False"/>
+        </Grid>
 
         <!-- Aviso -->
         <Border Grid.Row="4" Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1"

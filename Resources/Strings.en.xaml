@@ -73,7 +73,8 @@
     <sys:String x:Key="Str_DetailSubtitle">To edit metadata, lyrics or volume</sys:String>
     <sys:String x:Key="Str_BtnChangeCover">📷 Change...</sys:String>
     <sys:String x:Key="Str_BtnRemoveCover">Remove</sys:String>
-    <sys:String x:Key="Str_BtnIdentifySingle">💿 Identify</sys:String>
+    <sys:String x:Key="Str_BtnIdentifySingle">🖼️ Cover</sys:String>
+    <sys:String x:Key="Str_TipIdentifySingle">Search and apply only a new HD cover without changing your metadata</sys:String>
     <sys:String x:Key="Str_BtnDeleteSingle">🗑️ Delete...</sys:String>
 
     <sys:String x:Key="Str_TabMetadata">🏷️ Metadata</sys:String>
@@ -84,7 +85,8 @@
     <sys:String x:Key="Str_LblSongTitle">Song Title:</sys:String>
     <sys:String x:Key="Str_LblArtist">Artist / Performer:</sys:String>
     <sys:String x:Key="Str_LblAlbum">Album:</sys:String>
-    <sys:String x:Key="Str_BtnOtherOptions">🔍 Other Options...</sys:String>
+    <sys:String x:Key="Str_BtnOtherOptions">🔍 Search Metadata...</sys:String>
+    <sys:String x:Key="Str_TipOtherOptions">Search and apply album, artist, year, genre, track, and cover</sys:String>
     <sys:String x:Key="Str_LblTrack">Track:</sys:String>
     <sys:String x:Key="Str_LblTotal">Total:</sys:String>
     <sys:String x:Key="Str_LblYear">Year:</sys:String>

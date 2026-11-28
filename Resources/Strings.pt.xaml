@@ -73,7 +73,8 @@
     <sys:String x:Key="Str_DetailSubtitle">Para editar metadados, letras ou volume</sys:String>
     <sys:String x:Key="Str_BtnChangeCover">📷 Alterar...</sys:String>
     <sys:String x:Key="Str_BtnRemoveCover">Remover</sys:String>
-    <sys:String x:Key="Str_BtnIdentifySingle">💿 Identificar</sys:String>
+    <sys:String x:Key="Str_BtnIdentifySingle">🖼️ Capa</sys:String>
+    <sys:String x:Key="Str_TipIdentifySingle">Procurar e aplicar apenas uma nova capa HD sem alterar os seus metadados</sys:String>
     <sys:String x:Key="Str_BtnDeleteSingle">🗑️ Apagar...</sys:String>
 
     <sys:String x:Key="Str_TabMetadata">🏷️ Metadados</sys:String>
@@ -84,7 +85,8 @@
     <sys:String x:Key="Str_LblSongTitle">Título da Música:</sys:String>
     <sys:String x:Key="Str_LblArtist">Artista / Intérprete:</sys:String>
     <sys:String x:Key="Str_LblAlbum">Álbum:</sys:String>
-    <sys:String x:Key="Str_BtnOtherOptions">🔍 Outras Opções...</sys:String>
+    <sys:String x:Key="Str_BtnOtherOptions">🔍 Procurar Metadados...</sys:String>
+    <sys:String x:Key="Str_TipOtherOptions">Procurar e aplicar álbum, artista, ano, género, faixa e capa</sys:String>
     <sys:String x:Key="Str_LblTrack">Faixa:</sys:String>
     <sys:String x:Key="Str_LblTotal">Total:</sys:String>
     <sys:String x:Key="Str_LblYear">Ano:</sys:String>

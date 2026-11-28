@@ -858,7 +858,15 @@ namespace MP3StudioPro
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (BtnClearSearch != null)
+                BtnClearSearch.Visibility = string.IsNullOrEmpty(TxtSearch.Text) ? Visibility.Collapsed : Visibility.Visible;
             ApplyFilter();
+        }
+
+        private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            TxtSearch.Text = string.Empty;
+            TxtSearch.Focus();
         }
 
         private void ApplyFilter()
@@ -922,6 +930,11 @@ namespace MP3StudioPro
                 tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
             }
 
+            if (_currentSong == song)
+            {
+                LoadSongIntoDetail(song);
+            }
+
             Dispatcher.BeginInvoke(new Action(async () =>
             {
                 try
@@ -946,6 +959,7 @@ namespace MP3StudioPro
                     }
 
                     if (_currentSong == song) LoadSongIntoDetail(song);
+                    TxtGlobalStatus.Text = $"✓ Guardado: {song.Artist} - {song.Title}";
                     _ = Task.Run(SaveLibraryCache);
                 }
                 catch (Exception ex)
@@ -1399,7 +1413,17 @@ namespace MP3StudioPro
             MessageBox.Show($"Se han deducido y guardado directamente en los archivos MP3 las etiquetas de {targets.Count} canciones.", "Auto-Tags Guardados", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void BtnIdentifySingleAlbum_Click(object sender, RoutedEventArgs e)
+        private async void BtnIdentifySingleCoverOnly_Click(object sender, RoutedEventArgs e)
+        {
+            await IdentifySingleAsync(coverOnly: true);
+        }
+
+        private async void BtnIdentifySingleAlbum_Click(object sender, RoutedEventArgs e)
+        {
+            await IdentifySingleAsync(coverOnly: false);
+        }
+
+        private async Task IdentifySingleAsync(bool coverOnly)
         {
             if (_currentSong == null)
             {
@@ -1418,7 +1442,7 @@ namespace MP3StudioPro
                 return;
             }
 
-            var dlg = new SelectMatchWindow(title, artist)
+            var dlg = new SelectMatchWindow(title, artist, coverOnly: coverOnly)
             {
                 Owner = this
             };
@@ -1426,25 +1450,58 @@ namespace MP3StudioPro
             if (dlg.ShowDialog() == true && dlg.Result != null)
             {
                 var match = dlg.Result;
-                if (!string.IsNullOrWhiteSpace(match.Album)) _currentSong.Album = match.Album;
-                if (!string.IsNullOrWhiteSpace(match.Artist)) _currentSong.Artist = match.Artist;
-                if (match.Year > 0) _currentSong.Year = match.Year;
-                if (!string.IsNullOrWhiteSpace(match.Genre)) _currentSong.Genre = match.Genre;
-                if (match.TrackNumber > 0) _currentSong.Track = match.TrackNumber;
-                if (match.TrackCount > 0) _currentSong.TrackTotal = match.TrackCount;
+                if (!coverOnly)
+                {
+                    if (!string.IsNullOrWhiteSpace(match.Album)) _currentSong.Album = match.Album;
+                    if (!string.IsNullOrWhiteSpace(match.Artist)) _currentSong.Artist = match.Artist;
+                    if (match.Year > 0) _currentSong.Year = match.Year;
+                    if (!string.IsNullOrWhiteSpace(match.Genre)) _currentSong.Genre = match.Genre;
+                    if (match.TrackNumber > 0) _currentSong.Track = match.TrackNumber;
+                    if (match.TrackCount > 0) _currentSong.TrackTotal = match.TrackCount;
+                }
 
                 if (match.CoverBytes != null && match.CoverBytes.Length > 0)
                 {
                     _currentSong.CoverBytes = match.CoverBytes;
+                    SaveLocalCoverCache(_currentSong.FilePath, match.CoverBytes);
                 }
 
-                try { _currentSong.SaveTags(); } catch { }
+                if (_playingSong == _currentSong)
+                {
+                    StopPlayback();
+                    await Task.Delay(200);
+                }
+
+                try
+                {
+                    for (int attempt = 0; attempt < 4; attempt++)
+                    {
+                        try
+                        {
+                            _currentSong.SaveTags();
+                            break;
+                        }
+                        catch (IOException) when (attempt < 3)
+                        {
+                            await Task.Delay(150);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"No se pudo guardar en el archivo MP3:\n{ex.Message}", "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
 
                 LoadSongIntoDetail(_currentSong);
                 GridSongs.Items.Refresh();
                 UpdateGlobalStatus();
+                _ = Task.Run(SaveLibraryCache);
 
-                MessageBox.Show($"¡Información y carátula guardadas directamente en el archivo MP3!\n\nÁlbum: {match.Album}\nArtista: {match.Artist}\nAño: {match.Year}\nCarátula: {(match.CoverBytes != null ? "✓ Guardada en alta resolución" : "No disponible")}", "Álbum Identificado y Guardado", MessageBoxButton.OK, MessageBoxImage.Information);
+                string msg = coverOnly
+                    ? $"¡Carátula guardada directamente en el archivo MP3!\n\nOrigen: {match.Album} ({match.Artist})"
+                    : $"¡Información y carátula guardadas directamente en el archivo MP3!\n\nÁlbum: {match.Album}\nArtista: {match.Artist}\nAño: {match.Year}\nCarátula: {(match.CoverBytes != null ? "✓ Guardada en alta resolución" : "No disponible")}";
+                MessageBox.Show(msg, coverOnly ? "Carátula Guardada" : "Álbum Identificado y Guardado", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -1489,6 +1546,13 @@ namespace MP3StudioPro
                         if (match.CoverBytes != null && match.CoverBytes.Length > 0)
                         {
                             song.CoverBytes = match.CoverBytes;
+                            SaveLocalCoverCache(song.FilePath, match.CoverBytes);
+                        }
+
+                        if (_playingSong == song)
+                        {
+                            StopPlayback();
+                            await Task.Delay(200);
                         }
 
                         try
@@ -2372,8 +2436,28 @@ namespace MP3StudioPro
             ExecuteDeleteSongs(targets);
         }
 
+        private void GridSongs_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is DependencyObject dep)
+            {
+                DependencyObject? cur = dep;
+                while (cur != null && cur is not System.Windows.Controls.DataGridCell)
+                    cur = System.Windows.Media.VisualTreeHelper.GetParent(cur);
+
+                if (cur is System.Windows.Controls.DataGridCell cell &&
+                    cell.Column != null && !cell.Column.IsReadOnly &&
+                    cell.Column.DisplayIndex >= 2 && cell.Column.DisplayIndex <= 6 &&
+                    !cell.IsEditing)
+                {
+                    GridSongs.BeginEdit(e);
+                }
+            }
+        }
+
         private void GridSongs_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
             if (e.Key == Key.Delete)
             {
                 var targets = _allSongs.Where(s => s.IsSelected).ToList();
