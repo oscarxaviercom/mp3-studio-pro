@@ -71,6 +71,8 @@
                                 <ComboBox x:Name="CmbLanguage" Height="32" FontSize="12">
                                     <ComboBoxItem Content="Español" Tag="es"/>
                                     <ComboBoxItem Content="English" Tag="en"/>
+                                    <ComboBoxItem Content="Français" Tag="fr"/>
+                                    <ComboBoxItem Content="Português" Tag="pt"/>
                                 </ComboBox>
                             </StackPanel>
 

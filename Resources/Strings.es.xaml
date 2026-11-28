@@ -25,9 +25,9 @@
     <sys:String x:Key="Str_BtnSaveAll">💾 Guardar Cambios</sys:String>
     <sys:String x:Key="Str_TipSaveAll">Guarda todos los metadatos editados directamente en los archivos MP3</sys:String>
 
-    <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analizar Volúmenes</sys:String>
+    <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analizar Volumen</sys:String>
     <sys:String x:Key="Str_TipAnalyzeVol">Analiza la sonoridad en dB y LUFS de las canciones seleccionadas</sys:String>
-    <sys:String x:Key="Str_BtnNormalizeVol">🎚️ Normalizar Volúmenes</sys:String>
+    <sys:String x:Key="Str_BtnNormalizeVol">🎚️ Normalizar Volumen</sys:String>
     <sys:String x:Key="Str_TipNormalizeVol">Aplica normalización de volumen mediante algoritmo psicoacústico EBU R128 sin pérdida de dinámica</sys:String>
     <sys:String x:Key="Str_BtnRenameFiles">✏️ Renombrar Archivos</sys:String>
     <sys:String x:Key="Str_TipRenameFiles">Aplica un patrón limpio de renombrado a los archivos en disco</sys:String>
@@ -110,6 +110,7 @@
     <sys:String x:Key="Str_TipStop">Detener reproducción</sys:String>
     <sys:String x:Key="Str_EmptyTitle">Tu biblioteca está vacía</sys:String>
     <sys:String x:Key="Str_EmptySub">Arrastra aquí archivos o carpetas MP3, o pulsa el botón para cargar tu música.</sys:String>
+    <sys:String x:Key="Str_SyncingLibrary">Sincronizando biblioteca con el disco...</sys:String>
 
     <!-- SettingsWindow -->
     <sys:String x:Key="Str_SettingsWinTitle">⚙️ Ajustes — MP3 Studio Pro</sys:String>

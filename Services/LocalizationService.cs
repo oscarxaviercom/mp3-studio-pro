@@ -11,7 +11,13 @@ namespace MP3StudioPro.Services
 
         public static void ApplyLanguage(string langCode)
         {
-            string normalized = string.Equals(langCode, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "es";
+            string normalized = (langCode ?? "es").ToLowerInvariant() switch
+            {
+                "en" => "en",
+                "fr" => "fr",
+                "pt" => "pt",
+                _ => "es"
+            };
             CurrentLanguage = normalized;
 
             var uri = new Uri($"Resources/Strings.{normalized}.xaml", UriKind.Relative);

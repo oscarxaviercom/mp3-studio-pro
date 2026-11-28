@@ -391,12 +391,22 @@ namespace MP3StudioPro
 
         private async Task RefreshLibraryAsync()
         {
-            TxtGlobalStatus.Text = "Sincronizando biblioteca con el disco...";
+            TxtGlobalStatus.Text = LocalizationService.Get("Str_SyncingLibrary");
             ProgOperations.Visibility = Visibility.Visible;
+            if (BusyOverlay != null)
+            {
+                TxtBusyOverlay.Text = LocalizationService.Get("Str_SyncingLibrary");
+                BusyOverlay.Visibility = Visibility.Visible;
+            }
 
-            // 1. Quitar canciones cuyos archivos hayan sido borrados externamente
             int removedCount = 0;
-            var missingSongs = _allSongs.Where(s => !File.Exists(s.FilePath)).ToList();
+            int addedCount = 0;
+
+            try
+            {
+                // 1. Quitar canciones cuyos archivos hayan sido borrados externamente (en segundo plano para no congelar la UI)
+                var snapshot = _allSongs.ToList();
+                var missingSongs = await Task.Run(() => snapshot.Where(s => !File.Exists(s.FilePath)).ToList());
             foreach (var missing in missingSongs)
             {
                 if (_playingSong == missing) StopPlayback();
@@ -471,7 +481,6 @@ namespace MP3StudioPro
                 }
             });
 
-            int addedCount = 0;
             if (newFiles.Count > 0)
             {
                 ProgOperations.Maximum = newFiles.Count;
@@ -497,10 +506,15 @@ namespace MP3StudioPro
                 }
             }
 
-            ApplyFilter();
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
-            _ = Task.Run(SaveLibraryCache);
+                ApplyFilter();
+                UpdateGlobalStatus();
+                _ = Task.Run(SaveLibraryCache);
+            }
+            finally
+            {
+                ProgOperations.Visibility = Visibility.Collapsed;
+                if (BusyOverlay != null) BusyOverlay.Visibility = Visibility.Collapsed;
+            }
 
             if (addedCount > 0 || removedCount > 0)
             {
@@ -882,9 +896,19 @@ namespace MP3StudioPro
             UpdateGlobalStatus();
         }
 
+        private void ChkSelectAllHeader_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is System.Windows.Controls.CheckBox chk)
+            {
+                bool check = chk.IsChecked == true;
+                foreach (var s in _displaySongs) s.IsSelected = check;
+                UpdateGlobalStatus();
+            }
+        }
+
         private void BtnDeselectAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (var s in _displaySongs) s.IsSelected = false;
+            foreach (var s in _allSongs) s.IsSelected = false;
             UpdateGlobalStatus();
         }
 
@@ -893,12 +917,34 @@ namespace MP3StudioPro
             if (e.EditAction != System.Windows.Controls.DataGridEditAction.Commit) return;
             if (e.Row.Item is not SongItem song) return;
 
-            Dispatcher.BeginInvoke(new Action(() =>
+            if (e.EditingElement is System.Windows.Controls.TextBox tb)
+            {
+                tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            }
+
+            Dispatcher.BeginInvoke(new Action(async () =>
             {
                 try
                 {
-                    if (_playingSong == song) StopPlayback();
-                    song.SaveTags();
+                    if (_playingSong == song)
+                    {
+                        StopPlayback();
+                        await Task.Delay(200);
+                    }
+
+                    for (int attempt = 0; attempt < 4; attempt++)
+                    {
+                        try
+                        {
+                            song.SaveTags();
+                            break;
+                        }
+                        catch (IOException) when (attempt < 3)
+                        {
+                            await Task.Delay(150);
+                        }
+                    }
+
                     if (_currentSong == song) LoadSongIntoDetail(song);
                     _ = Task.Run(SaveLibraryCache);
                 }
@@ -2190,7 +2236,7 @@ namespace MP3StudioPro
 
         private void SldPosition_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
-            if (SldPosition.IsMouseCaptureWithin && _player.NaturalDuration.HasTimeSpan)
+            if ((_isDraggingSlider || SldPosition.IsMouseCaptureWithin) && _player.NaturalDuration.HasTimeSpan)
             {
                 double pct = SldPosition.Value / 100.0;
                 var target = TimeSpan.FromSeconds(_player.NaturalDuration.TimeSpan.TotalSeconds * pct);

@@ -252,6 +252,8 @@ namespace MP3StudioPro
                     using var origFile = TagLib.File.Create(_originalFilePath);
                     using var newFile  = TagLib.File.Create(downloadedMp3);
                     origFile.Tag.CopyTo(newFile.Tag, overwrite: true);
+                    if (!string.IsNullOrWhiteSpace(origFile.Tag.Lyrics))
+                        newFile.Tag.Lyrics = origFile.Tag.Lyrics;
                     newFile.Save();
                     tagsCopied = true;
                 }

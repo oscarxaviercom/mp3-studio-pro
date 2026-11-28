@@ -110,6 +110,7 @@
     <sys:String x:Key="Str_TipStop">Stop playback</sys:String>
     <sys:String x:Key="Str_EmptyTitle">Your library is empty</sys:String>
     <sys:String x:Key="Str_EmptySub">Drag &amp; drop MP3 files or folders here, or click the button below to load your music.</sys:String>
+    <sys:String x:Key="Str_SyncingLibrary">Syncing library with disk...</sys:String>
 
     <!-- SettingsWindow -->
     <sys:String x:Key="Str_SettingsWinTitle">⚙️ Settings — MP3 Studio Pro</sys:String>
