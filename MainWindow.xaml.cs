@@ -108,9 +108,8 @@ namespace MP3StudioPro
         private void UpdateConvertBitrateButton()
         {
             if (BtnBatchConvertBitrate == null) return;
-            int br = SettingsService.Current.DefaultConvertBitrate;
-            BtnBatchConvertBitrate.Content = LocalizationService.Format("Str_BtnConvertBitrateFmt", br);
-            BtnBatchConvertBitrate.ToolTip = LocalizationService.Format("Str_TipConvertBitrateFmt", br);
+            BtnBatchConvertBitrate.Content = LocalizationService.Get("Str_BtnConvertAudio");
+            BtnBatchConvertBitrate.ToolTip = LocalizationService.Get("Str_TipConvertAudio");
         }
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -247,8 +246,8 @@ namespace MP3StudioPro
         {
             var dlg = new OpenFileDialog
             {
-                Title = "Seleccionar Archivos de Audio MP3",
-                Filter = "Archivos de Audio (*.mp3;*.m4a;*.flac;*.wav)|*.mp3;*.m4a;*.flac;*.wav|Todos los archivos (*.*)|*.*",
+                Title = "Seleccionar Archivos de Audio",
+                Filter = "Archivos de Audio (*.mp3;*.opus;*.m4a;*.aac;*.flac;*.wav)|*.mp3;*.opus;*.m4a;*.aac;*.flac;*.wav|Todos los archivos (*.*)|*.*",
                 Multiselect = true
             };
 
@@ -301,7 +300,7 @@ namespace MP3StudioPro
                     if (File.Exists(path))
                     {
                         string ext = Path.GetExtension(path).ToLowerInvariant();
-                        if (ext is ".mp3" or ".m4a" or ".flac" or ".wav")
+                        if (ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav")
                         {
                             mp3Paths.Add(path);
                         }
@@ -314,7 +313,7 @@ namespace MP3StudioPro
                                 .Where(f =>
                                 {
                                     string ext = Path.GetExtension(f).ToLowerInvariant();
-                                    return ext is ".mp3" or ".m4a" or ".flac" or ".wav";
+                                    return ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav";
                                 });
                             mp3Paths.AddRange(files);
                         }
@@ -464,7 +463,7 @@ namespace MP3StudioPro
                             .Where(f =>
                             {
                                 string ext = Path.GetExtension(f).ToLowerInvariant();
-                                return ext is ".mp3" or ".m4a" or ".flac" or ".wav";
+                                return ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav";
                             });
 
                         foreach (var file in found)
@@ -2044,7 +2043,6 @@ namespace MP3StudioPro
 
         private async void BtnBatchConvert192_Click(object sender, RoutedEventArgs e)
         {
-            int targetBitrate = SettingsService.Current.DefaultConvertBitrate;
             var targets = _allSongs.Where(s => s.IsSelected).ToList();
             if (targets.Count == 0)
             {
@@ -2060,56 +2058,63 @@ namespace MP3StudioPro
                 return;
             }
 
-            var toConvert = targets.Where(s => s.Bitrate != targetBitrate).ToList();
-            int skipped = targets.Count - toConvert.Count;
-
-            if (toConvert.Count == 0)
+            double targetLufs = GetTargetVolumeFromCombo();
+            var win = new ConvertAudioWindow(targets.Count, SettingsService.Current.DefaultConvertBitrate, targetLufs)
             {
-                MessageBox.Show($"Todas las canciones seleccionadas ya tienen un bitrate de {targetBitrate} kbps.",
-                    LocalizationService.Get("Str_MsgNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
+                Owner = this
+            };
+            if (win.ShowDialog() != true) return;
 
-            string skipNote = skipped > 0
-                ? $"\n• Se omitirán {skipped} canciones que ya están a {targetBitrate} kbps."
-                : string.Empty;
-
-            if (MessageBox.Show(
-                $"¿Deseas re-codificar {toConvert.Count} canciones a {targetBitrate} kbps?{skipNote}\n\n" +
-                "• Se conservarán todas las etiquetas ID3, letras y carátulas.\n" +
-                "• Los archivos originales serán reemplazados.\n" +
-                "• Esta operación no se puede deshacer.",
-                $"Confirmar Conversión a {targetBitrate} kbps", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                return;
+            string targetFmt = win.SelectedFormat;
+            int targetBitrate = win.SelectedBitrateKbps;
+            bool normalize = win.NormalizeDuringConvert;
+            bool replaceOriginal = win.ReplaceOriginal;
 
             StopPlayback();
 
             ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = toConvert.Count;
+            ProgOperations.Maximum = targets.Count;
             ProgOperations.Value = 0;
 
             int done = 0;
             int errors = 0;
-            long bytesSaved = 0;
+            long bytesDelta = 0;
 
-            for (int i = 0; i < toConvert.Count; i++)
+            for (int i = 0; i < targets.Count; i++)
             {
-                var song = toConvert[i];
+                var song = targets[i];
                 ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = LocalizationService.Format("Str_ConvertingBitrateFmt", targetBitrate, i + 1, toConvert.Count, song.FileName);
+                string fmtLabel = targetFmt == "flac" ? "FLAC" : $"{targetFmt.ToUpperInvariant()} {targetBitrate}k";
+                TxtGlobalStatus.Text = $"Recodificando a {fmtLabel} ({i + 1}/{targets.Count}): {song.FileName}";
 
                 long sizeBefore = 0;
                 try { sizeBefore = new FileInfo(song.FilePath).Length; } catch { }
 
-                bool ok = await VolumeService.ConvertBitrateAsync(song.FilePath, targetBitrate);
-                if (ok)
+                var res = await VolumeService.ConvertAudioAsync(
+                    song.FilePath,
+                    targetFmt,
+                    targetBitrate,
+                    normalize,
+                    targetLufs,
+                    replaceOriginal);
+
+                if (res.Success)
                 {
                     long sizeAfter = 0;
-                    try { sizeAfter = new FileInfo(song.FilePath).Length; } catch { }
-                    bytesSaved += (sizeBefore - sizeAfter);
+                    try { sizeAfter = new FileInfo(res.OutputPath).Length; } catch { }
+                    bytesDelta += (sizeBefore - sizeAfter);
 
-                    song.Bitrate = targetBitrate;
-                    song.Status = $"✓ {targetBitrate}k";
+                    if (replaceOriginal)
+                    {
+                        song.FilePath = res.OutputPath;
+                        song.FileName = Path.GetFileName(res.OutputPath);
+                        song.Bitrate = res.ActualBitrateKbps;
+                        song.Status = targetFmt == "flac" ? "✓ FLAC" : $"✓ {targetFmt.ToUpperInvariant()} {res.ActualBitrateKbps}k";
+                    }
+                    else if (!string.Equals(res.OutputPath, song.FilePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await AddFilesOrDirectoriesAsync(new[] { res.OutputPath });
+                    }
                     done++;
                 }
                 else
@@ -2122,18 +2127,17 @@ namespace MP3StudioPro
             UpdateGlobalStatus();
             _ = Task.Run(SaveLibraryCache);
 
-            double mbDelta = bytesSaved / (1024.0 * 1024.0);
+            double mbDelta = bytesDelta / (1024.0 * 1024.0);
             string spaceLine = mbDelta >= 0
                 ? $"💾 Espacio liberado: {mbDelta:F1} MB."
                 : $"💾 Diferencia de tamaño: +{Math.Abs(mbDelta):F1} MB.";
 
             MessageBox.Show(
-                $"Conversión a {targetBitrate} kbps finalizada.\n\n" +
+                $"Recodificación a {targetFmt.ToUpperInvariant()} finalizada.\n\n" +
                 $"✓ {done} canciones convertidas con éxito.\n" +
-                (skipped > 0 ? $"• {skipped} canciones omitidas (ya eran {targetBitrate}k).\n" : "") +
                 spaceLine +
                 (errors > 0 ? $"\n⚠ {errors} archivos con error." : ""),
-                $"Conversión a {targetBitrate}k Completada", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Conversión Completada", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private double GetTargetVolumeFromCombo()

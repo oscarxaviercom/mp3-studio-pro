@@ -33,6 +33,21 @@
     <sys:String x:Key="Str_TipRenameFiles">Aplicar um padrão limpo de renomeação aos ficheiros no disco</sys:String>
     <sys:String x:Key="Str_BtnConvertBitrateFmt">📉 Passar a {0}k</sys:String>
     <sys:String x:Key="Str_TipConvertBitrateFmt">Recodificar as selecionadas para {0} kbps mantendo etiquetas e capa</sys:String>
+    <sys:String x:Key="Str_BtnConvertAudio">🎛️ Recodificar</sys:String>
+    <sys:String x:Key="Str_TipConvertAudio">Abre a janela de recodificação para escolher formato (MP3, Opus, AAC, FLAC), bitrate e normalização</sys:String>
+    <sys:String x:Key="Str_ConvWinTitle">Recodificar Áudio</sys:String>
+    <sys:String x:Key="Str_ConvHeader">Recodificar Músicas</sys:String>
+    <sys:String x:Key="Str_ConvSubtitleFmt">{0} músicas selecionadas para converter mantendo etiquetas e capa.</sys:String>
+    <sys:String x:Key="Str_ConvFormatLabel">Formato de saída</sys:String>
+    <sys:String x:Key="Str_ConvBitrateLabel">Bitrate / Qualidade</sys:String>
+    <sys:String x:Key="Str_ConvNormalizeChk">Normalizar volume (EBU R128)</sys:String>
+    <sys:String x:Key="Str_ConvReplaceChk">Substituir ficheiros originais</sys:String>
+    <sys:String x:Key="Str_ConvStartBtn">Recodificar</sys:String>
+    <sys:String x:Key="Str_ConvHintFlac">Áudio sem perda (.flac 16-bit) com etiquetas Vorbis e capa.</sys:String>
+    <sys:String x:Key="Str_ConvHintOpus">Alta eficiência tamanho/qualidade (.opus) com etiquetas e capa.</sys:String>
+    <sys:String x:Key="Str_ConvHintM4a">Contentor MP4/AAC (.m4a) com suporte completo de etiquetas e capa.</sys:String>
+    <sys:String x:Key="Str_ConvHintAacRaw">Fluxo AAC ADTS puro (.aac) sem contentor MP4 para etiquetas.</sys:String>
+    <sys:String x:Key="Str_ConvHintMp3">MP3 universal (LAME) com etiquetas ID3v2.3, letras e capa.</sys:String>
 
     <!-- Search & Action Bar -->
     <sys:String x:Key="Str_SearchHint">🔍 Filtrar por título, artista ou álbum...</sys:String>

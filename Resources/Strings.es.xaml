@@ -33,6 +33,21 @@
     <sys:String x:Key="Str_TipRenameFiles">Aplica un patrón limpio de renombrado a los archivos en disco</sys:String>
     <sys:String x:Key="Str_BtnConvertBitrateFmt">📉 Pasar a {0}k</sys:String>
     <sys:String x:Key="Str_TipConvertBitrateFmt">Re-codifica a {0} kbps las canciones seleccionadas con bitrate distinto, conservando etiquetas y carátula</sys:String>
+    <sys:String x:Key="Str_BtnConvertAudio">🎛️ Recodificar</sys:String>
+    <sys:String x:Key="Str_TipConvertAudio">Abre la ventana de recodificación para elegir formato (MP3, Opus, AAC, FLAC), bitrate y normalización</sys:String>
+    <sys:String x:Key="Str_ConvWinTitle">Recodificar Audio</sys:String>
+    <sys:String x:Key="Str_ConvHeader">Recodificar Canciones</sys:String>
+    <sys:String x:Key="Str_ConvSubtitleFmt">{0} canciones seleccionadas para convertir conservando etiquetas y carátula.</sys:String>
+    <sys:String x:Key="Str_ConvFormatLabel">Formato de salida</sys:String>
+    <sys:String x:Key="Str_ConvBitrateLabel">Bitrate / Calidad</sys:String>
+    <sys:String x:Key="Str_ConvNormalizeChk">Normalizar volumen (EBU R128)</sys:String>
+    <sys:String x:Key="Str_ConvReplaceChk">Sustituir archivos originales</sys:String>
+    <sys:String x:Key="Str_ConvStartBtn">Recodificar</sys:String>
+    <sys:String x:Key="Str_ConvHintFlac">Audio sin pérdida (.flac 16-bit) con etiquetas Vorbis y carátula.</sys:String>
+    <sys:String x:Key="Str_ConvHintOpus">Alta eficiencia en tamaño/calidad (.opus) con etiquetas y carátula.</sys:String>
+    <sys:String x:Key="Str_ConvHintM4a">Contenedor MP4/AAC (.m4a) compatible con Apple y Android, con etiquetas y carátula.</sys:String>
+    <sys:String x:Key="Str_ConvHintAacRaw">Flujo AAC ADTS (.aac) puro (sin contenedor MP4 para etiquetas).</sys:String>
+    <sys:String x:Key="Str_ConvHintMp3">MP3 universal (LAME) con etiquetas ID3v2.3, letras y carátula.</sys:String>
 
     <!-- Search & Action Bar -->
     <sys:String x:Key="Str_SearchHint">🔍 Filtrar biblioteca por título, artista o álbum...</sys:String>

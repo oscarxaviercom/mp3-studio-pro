@@ -33,6 +33,21 @@
     <sys:String x:Key="Str_TipRenameFiles">Apply a clean naming pattern to files on disk</sys:String>
     <sys:String x:Key="Str_BtnConvertBitrateFmt">📉 Convert to {0}k</sys:String>
     <sys:String x:Key="Str_TipConvertBitrateFmt">Re-encode selected songs with a different bitrate to {0} kbps, preserving tags and cover art</sys:String>
+    <sys:String x:Key="Str_BtnConvertAudio">🎛️ Re-encode</sys:String>
+    <sys:String x:Key="Str_TipConvertAudio">Open re-encoding window to choose format (MP3, Opus, AAC, FLAC), bitrate, and normalization</sys:String>
+    <sys:String x:Key="Str_ConvWinTitle">Re-encode Audio</sys:String>
+    <sys:String x:Key="Str_ConvHeader">Re-encode Songs</sys:String>
+    <sys:String x:Key="Str_ConvSubtitleFmt">{0} selected songs to convert while preserving tags and cover art.</sys:String>
+    <sys:String x:Key="Str_ConvFormatLabel">Output format</sys:String>
+    <sys:String x:Key="Str_ConvBitrateLabel">Bitrate / Quality</sys:String>
+    <sys:String x:Key="Str_ConvNormalizeChk">Normalize volume (EBU R128)</sys:String>
+    <sys:String x:Key="Str_ConvReplaceChk">Replace original files</sys:String>
+    <sys:String x:Key="Str_ConvStartBtn">Re-encode</sys:String>
+    <sys:String x:Key="Str_ConvHintFlac">Lossless audio (.flac 16-bit) with Vorbis tags and cover art.</sys:String>
+    <sys:String x:Key="Str_ConvHintOpus">High quality/size efficiency (.opus) with tags and cover art.</sys:String>
+    <sys:String x:Key="Str_ConvHintM4a">MP4/AAC container (.m4a) with full tag and cover art support.</sys:String>
+    <sys:String x:Key="Str_ConvHintAacRaw">Raw AAC ADTS stream (.aac) without MP4 metadata container.</sys:String>
+    <sys:String x:Key="Str_ConvHintMp3">Universal MP3 (LAME) with ID3v2.3 tags, lyrics, and cover art.</sys:String>
 
     <!-- Search & Action Bar -->
     <sys:String x:Key="Str_SearchHint">🔍 Filter library by title, artist or album...</sys:String>

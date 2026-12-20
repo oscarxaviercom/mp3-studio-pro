@@ -33,6 +33,21 @@
     <sys:String x:Key="Str_TipRenameFiles">Appliquer un modèle de renommage propre aux fichiers sur le disque</sys:String>
     <sys:String x:Key="Str_BtnConvertBitrateFmt">📉 Passer à {0}k</sys:String>
     <sys:String x:Key="Str_TipConvertBitrateFmt">Ré-encoder les titres sélectionnés à {0} kbps en conservant les tags et la pochette</sys:String>
+    <sys:String x:Key="Str_BtnConvertAudio">🎛️ Ré-encoder</sys:String>
+    <sys:String x:Key="Str_TipConvertAudio">Ouvre la fenêtre de ré-encodage pour choisir le format (MP3, Opus, AAC, FLAC), le bitrate et la normalisation</sys:String>
+    <sys:String x:Key="Str_ConvWinTitle">Ré-encoder l'audio</sys:String>
+    <sys:String x:Key="Str_ConvHeader">Ré-encoder les titres</sys:String>
+    <sys:String x:Key="Str_ConvSubtitleFmt">{0} titres sélectionnés à convertir en conservant tags et pochette.</sys:String>
+    <sys:String x:Key="Str_ConvFormatLabel">Format de sortie</sys:String>
+    <sys:String x:Key="Str_ConvBitrateLabel">Bitrate / Qualité</sys:String>
+    <sys:String x:Key="Str_ConvNormalizeChk">Normaliser le volume (EBU R128)</sys:String>
+    <sys:String x:Key="Str_ConvReplaceChk">Remplacer les fichiers d'origine</sys:String>
+    <sys:String x:Key="Str_ConvStartBtn">Ré-encoder</sys:String>
+    <sys:String x:Key="Str_ConvHintFlac">Audio sans perte (.flac 16-bit) avec tags Vorbis et pochette.</sys:String>
+    <sys:String x:Key="Str_ConvHintOpus">Haute efficacité taille/qualité (.opus) avec tags et pochette.</sys:String>
+    <sys:String x:Key="Str_ConvHintM4a">Conteneur MP4/AAC (.m4a) avec prise en charge des tags et pochette.</sys:String>
+    <sys:String x:Key="Str_ConvHintAacRaw">Flux AAC ADTS brut (.aac) sans conteneur MP4 pour les tags.</sys:String>
+    <sys:String x:Key="Str_ConvHintMp3">MP3 universel (LAME) avec tags ID3v2.3, paroles et pochette.</sys:String>
 
     <!-- Search & Action Bar -->
     <sys:String x:Key="Str_SearchHint">🔍 Filtrer par titre, artiste ou album...</sys:String>

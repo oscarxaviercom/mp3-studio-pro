@@ -1,0 +1,48 @@
+<Window x:Class="MP3StudioPro.ConvertAudioWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource Str_ConvWinTitle}"
+        Height="430" Width="480"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{StaticResource BrushWindowBg}">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="{DynamicResource Str_ConvHeader}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource BrushTextTitle}"/>
+            <TextBlock x:Name="TxtSubtitle" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,3,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="14">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Str_ConvFormatLabel}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextTitle}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CmbFormat" Height="32" SelectionChanged="CmbFormat_SelectionChanged" Margin="0,0,0,12">
+                    <ComboBoxItem Content="MP3 (.mp3)" Tag="mp3"/>
+                    <ComboBoxItem Content="Opus (.opus)" Tag="opus"/>
+                    <ComboBoxItem Content="AAC (.m4a)" Tag="m4a"/>
+                    <ComboBoxItem Content="AAC (.aac)" Tag="aac"/>
+                    <ComboBoxItem Content="FLAC (.flac · Lossless)" Tag="flac"/>
+                </ComboBox>
+
+                <TextBlock Text="{DynamicResource Str_ConvBitrateLabel}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextTitle}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CmbBitrate" Height="32" Margin="0,0,0,8"/>
+                <TextBlock x:Name="TxtFormatHint" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                <CheckBox x:Name="ChkNormalize" Content="{DynamicResource Str_ConvNormalizeChk}" FontSize="12" Margin="0,0,0,8"/>
+                <CheckBox x:Name="ChkReplaceOriginal" Content="{DynamicResource Str_ConvReplaceChk}" IsChecked="True" FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="{DynamicResource Str_BtnCancel}" Style="{StaticResource SecondaryBtn}" Width="105" Height="34" Margin="0,0,8,0" Click="BtnCancel_Click"/>
+            <Button Content="{DynamicResource Str_ConvStartBtn}" Style="{StaticResource ActionBtn}" Width="140" Height="34" Click="BtnStart_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

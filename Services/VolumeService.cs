@@ -117,14 +117,60 @@ namespace MP3StudioPro.Services
             }
         }
 
+        public record ConvertAudioResult(bool Success, string OutputPath, int ActualBitrateKbps, string? Error = null);
+
+        private static string NormalizeExtension(string? extOrFormat)
+        {
+            string s = (extOrFormat ?? "").Trim().TrimStart('.').ToLowerInvariant();
+            return s switch
+            {
+                "mp3" => ".mp3",
+                "opus" => ".opus",
+                "m4a" => ".m4a",
+                "aac" => ".aac",
+                "flac" => ".flac",
+                "wav" => ".wav",
+                _ => ".mp3"
+            };
+        }
+
+        private static List<string> BuildCodecArguments(string ext, int bitrateKbps)
+        {
+            var args = new List<string>();
+            int safeBitrate = Math.Clamp(bitrateKbps <= 0 ? 192 : bitrateKbps, 64, 320);
+            switch (ext)
+            {
+                case ".opus":
+                    args.AddRange(new[] { "-c:a", "libopus", "-b:a", $"{Math.Clamp(safeBitrate, 64, 256)}k" });
+                    break;
+                case ".m4a":
+                    args.AddRange(new[] { "-c:a", "aac", "-b:a", $"{safeBitrate}k" });
+                    break;
+                case ".aac":
+                    args.AddRange(new[] { "-c:a", "aac", "-b:a", $"{safeBitrate}k", "-f", "adts" });
+                    break;
+                case ".flac":
+                    args.AddRange(new[] { "-c:a", "flac" });
+                    break;
+                case ".wav":
+                    args.AddRange(new[] { "-c:a", "pcm_s16le" });
+                    break;
+                default:
+                    args.AddRange(new[] { "-c:a", "libmp3lame", "-b:a", $"{safeBitrate}k" });
+                    break;
+            }
+            return args;
+        }
+
         public static async Task<bool> NormalizeVolumeDirectAsync(string filePath, double targetMeanDb, bool useLoudnorm)
         {
             string? ffmpeg = FindFfmpeg();
             if (string.IsNullOrEmpty(ffmpeg) || !System.IO.File.Exists(ffmpeg)) return false;
 
+            string ext = NormalizeExtension(Path.GetExtension(filePath));
             return await Task.Run(async () =>
             {
-                string tempOut = Path.Combine(Path.GetTempPath(), $"norm_{Guid.NewGuid():N}.mp3");
+                string tempOut = Path.Combine(Path.GetTempPath(), $"norm_{Guid.NewGuid():N}{ext}");
 
                 try
                 {
@@ -163,34 +209,32 @@ namespace MP3StudioPro.Services
                     }
                     catch { }
 
-                    string bitrateVal = (originalBitrate >= 32 && originalBitrate <= 320)
-                        ? $"{originalBitrate}k"
-                        : "320k";
+                    int targetKbps = (originalBitrate >= 64 && originalBitrate <= 320) ? originalBitrate : 192;
+                    var ffArgs = new List<string> { "-y", "-i", filePath, "-vn", "-af", filterArg };
+                    ffArgs.AddRange(BuildCodecArguments(ext, targetKbps));
+                    ffArgs.Add(tempOut);
 
                     var res = await ProcessHelper.RunAsync(
                         ffmpeg,
-                        new[] { "-y", "-i", filePath, "-vn", "-af", filterArg, "-c:a", "libmp3lame", "-b:a", bitrateVal, tempOut },
+                        ffArgs.ToArray(),
                         timeoutMs: 180_000);
 
                     if (!res.TimedOut && res.ExitCode == 0 && System.IO.File.Exists(tempOut) && new FileInfo(tempOut).Length > 1000)
                     {
-                        // Preservar todas las etiquetas ID3v2.3, carátula y letras originales en el archivo normalizado
-                        bool tagsCopied = false;
-                        try
+                        if (ext is not ".wav" and not ".aac")
                         {
-                            using var origFile = TagLib.File.Create(filePath);
-                            using var normFile = TagLib.File.Create(tempOut);
-                            if (origFile.Tag != null)
+                            try
                             {
-                                origFile.Tag.CopyTo(normFile.Tag, true);
-                                normFile.Save();
+                                using var origFile = TagLib.File.Create(filePath);
+                                using var normFile = TagLib.File.Create(tempOut);
+                                if (origFile.Tag != null)
+                                {
+                                    origFile.Tag.CopyTo(normFile.Tag, true);
+                                    normFile.Save();
+                                }
                             }
-                            tagsCopied = true;
+                            catch { }
                         }
-                        catch { }
-
-                        if (!tagsCopied)
-                            return false;
 
                         // Reemplazar archivo original de forma segura con reintentos para evitar bloqueos transitorios
                         bool replaced = false;
@@ -225,26 +269,52 @@ namespace MP3StudioPro.Services
             });
         }
 
-        public static async Task<bool> ConvertBitrateAsync(string filePath, int targetBitrateKbps = 192)
+        public static async Task<ConvertAudioResult> ConvertAudioAsync(
+            string filePath,
+            string targetFormat,
+            int targetBitrateKbps = 192,
+            bool normalize = false,
+            double targetLufs = -14.0,
+            bool replaceOriginal = true)
         {
             string? ffmpeg = FindFfmpeg();
-            if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg)) return false;
+            if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg))
+                return new ConvertAudioResult(false, filePath, 0, "FFmpeg no encontrado.");
+
+            string targetExt = NormalizeExtension(targetFormat);
+            string dir = Path.GetDirectoryName(filePath) ?? "";
+            string baseName = Path.GetFileNameWithoutExtension(filePath);
+            string desiredOutputPath = Path.Combine(dir, baseName + targetExt);
+
+            if (!replaceOriginal && string.Equals(desiredOutputPath, filePath, StringComparison.OrdinalIgnoreCase))
+            {
+                string suffix = targetExt == ".flac" ? " (FLAC)" : $" ({targetBitrateKbps}k)";
+                desiredOutputPath = Path.Combine(dir, baseName + suffix + targetExt);
+            }
 
             return await Task.Run(async () =>
             {
-                string tempOut = Path.Combine(Path.GetTempPath(), $"reenc_{Guid.NewGuid():N}.mp3");
-
+                string tempOut = Path.Combine(Path.GetTempPath(), $"reenc_{Guid.NewGuid():N}{targetExt}");
                 try
                 {
-                    var res = await ProcessHelper.RunAsync(
-                        ffmpeg,
-                        new[] { "-y", "-i", filePath, "-vn", "-c:a", "libmp3lame", "-b:a", $"{targetBitrateKbps}k", tempOut },
-                        timeoutMs: 180_000);
-
-                    if (!res.TimedOut && res.ExitCode == 0 && File.Exists(tempOut) && new FileInfo(tempOut).Length > 1000)
+                    var ffArgs = new List<string> { "-y", "-i", filePath, "-vn" };
+                    if (normalize)
                     {
-                        // Preservar todas las etiquetas ID3v2.3, carátula y letras originales
-                        bool tagsCopied = false;
+                        string targetStr = targetLufs.ToString("F1", CultureInfo.InvariantCulture);
+                        ffArgs.AddRange(new[] { "-af", $"loudnorm=I={targetStr}:LRA=11:TP=-1.5" });
+                    }
+                    ffArgs.AddRange(BuildCodecArguments(targetExt, targetBitrateKbps));
+                    ffArgs.Add(tempOut);
+
+                    var res = await ProcessHelper.RunAsync(ffmpeg, ffArgs.ToArray(), timeoutMs: 240_000);
+                    if (res.TimedOut || res.ExitCode != 0 || !File.Exists(tempOut) || new FileInfo(tempOut).Length <= 1000)
+                    {
+                        return new ConvertAudioResult(false, filePath, 0, "Error de FFmpeg al recodificar.");
+                    }
+
+                    int actualBitrate = targetBitrateKbps;
+                    if (targetExt is not ".wav" and not ".aac")
+                    {
                         try
                         {
                             using var origFile = TagLib.File.Create(filePath);
@@ -254,44 +324,54 @@ namespace MP3StudioPro.Services
                                 origFile.Tag.CopyTo(newFile.Tag, true);
                                 newFile.Save();
                             }
-                            tagsCopied = true;
+                            if (newFile.Properties?.AudioBitrate > 0)
+                            {
+                                actualBitrate = newFile.Properties.AudioBitrate;
+                            }
                         }
                         catch { }
+                    }
 
-                        if (!tagsCopied)
-                            return false;
-
-                        // Reemplazar archivo original de forma segura con reintentos
-                        bool replaced = false;
-                        for (int attempt = 0; attempt < 10; attempt++)
+                    bool copied = false;
+                    for (int attempt = 0; attempt < 10; attempt++)
+                    {
+                        try
                         {
-                            try
-                            {
-                                File.Copy(tempOut, filePath, true);
-                                replaced = true;
-                                break;
-                            }
-                            catch
-                            {
-                                await Task.Delay(250);
-                            }
+                            File.Copy(tempOut, desiredOutputPath, true);
+                            copied = true;
+                            break;
                         }
-
-                        if (replaced)
+                        catch
                         {
-                            try { File.Delete(tempOut); } catch { }
-                            return true;
+                            await Task.Delay(250);
                         }
                     }
+
+                    if (!copied)
+                        return new ConvertAudioResult(false, filePath, 0, "No se pudo escribir el archivo de destino.");
+
+                    if (replaceOriginal && !string.Equals(desiredOutputPath, filePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { File.Delete(filePath); } catch { }
+                    }
+
+                    return new ConvertAudioResult(true, desiredOutputPath, actualBitrate);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    return new ConvertAudioResult(false, filePath, 0, ex.Message);
+                }
                 finally
                 {
                     try { if (File.Exists(tempOut)) File.Delete(tempOut); } catch { }
                 }
-
-                return false;
             });
+        }
+
+        public static async Task<bool> ConvertBitrateAsync(string filePath, int targetBitrateKbps = 192)
+        {
+            var res = await ConvertAudioAsync(filePath, Path.GetExtension(filePath), targetBitrateKbps, normalize: false, replaceOriginal: true);
+            return res.Success;
         }
     }
 }

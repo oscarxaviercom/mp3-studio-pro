@@ -525,9 +525,12 @@ namespace MP3StudioPro.Models
             cleanTitle = cleanTitle.Trim('-', ' ', ',');
             collab = collab.Trim('-', ' ', ',');
 
+            string ext = Path.GetExtension(FilePath);
+            if (string.IsNullOrWhiteSpace(ext)) ext = ".mp3";
+
             string finalName = !string.IsNullOrWhiteSpace(collab)
-                ? $"{cleanArtist} - {cleanTitle} (feat. {collab}).mp3"
-                : $"{cleanArtist} - {cleanTitle}.mp3";
+                ? $"{cleanArtist} - {cleanTitle} (feat. {collab}){ext}"
+                : $"{cleanArtist} - {cleanTitle}{ext}";
 
             foreach (char c in Path.GetInvalidFileNameChars())
             {
@@ -562,10 +565,13 @@ namespace MP3StudioPro.Models
                 result = result.Replace(c, '_');
             }
 
+            string ext = Path.GetExtension(FilePath);
+            if (string.IsNullOrWhiteSpace(ext)) ext = ".mp3";
+
             result = Regex.Replace(result, @"\s+", " ").Trim();
-            if (!result.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
+            if (!result.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
             {
-                result += ".mp3";
+                result += ext;
             }
 
             return result;
