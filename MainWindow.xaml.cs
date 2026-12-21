@@ -32,11 +32,27 @@ namespace MP3StudioPro
 
         private readonly MediaPlayer _player = new();
         private readonly DispatcherTimer _playerTimer = new();
+        private readonly DispatcherTimer _searchDebounceTimer = new();
         private bool _isDraggingSlider = false;
         private bool _isUpdatingDetailUi = false;
         private string _baseMusicDirectory;
         private CancellationTokenSource? _coverLoadCts;
+        private CancellationTokenSource? _batchCts;
+        private readonly List<FileSystemWatcher> _watchers = new();
+        private readonly DispatcherTimer _watcherDebounceTimer = new();
+        private volatile bool _isInternalFileOp = false;
         private readonly SemaphoreSlim _cacheSaveLock = new(1, 1);
+        private Task? _cacheLoadTask;
+        private static readonly HashSet<string> SupportedAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".mp3", ".opus", ".m4a", ".aac", ".flac", ".wav"
+        };
+        private static readonly EnumerationOptions AudioEnumOptions = new()
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.System
+        };
 
         public MainWindow()
         {
@@ -61,6 +77,23 @@ namespace MP3StudioPro
             _playerTimer.Interval = TimeSpan.FromMilliseconds(500);
             _playerTimer.Tick += PlayerTimer_Tick;
 
+            _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(180);
+            _searchDebounceTimer.Tick += (s, e) =>
+            {
+                _searchDebounceTimer.Stop();
+                ApplyFilter();
+            };
+
+            _watcherDebounceTimer.Interval = TimeSpan.FromSeconds(3);
+            _watcherDebounceTimer.Tick += async (s, e) =>
+            {
+                _watcherDebounceTimer.Stop();
+                if (!_isInternalFileOp && _batchCts == null && SettingsService.Current.EnableFileWatcher)
+                {
+                    await RefreshLibraryAsync(silent: true);
+                }
+            };
+
             SldPosition.PreviewMouseLeftButtonDown += (s, e) => _isDraggingSlider = true;
             SldPosition.PreviewMouseLeftButtonUp += (s, e) => _isDraggingSlider = false;
 
@@ -74,10 +107,10 @@ namespace MP3StudioPro
 
             Closing += MainWindow_Closing;
             Loaded += MainWindow_Loaded;
-            LoadLibraryCache();
             UpdateConvertBitrateButton();
             UpdateGridColumnHeaders();
             UpdateGlobalStatus();
+            _cacheLoadTask = LoadLibraryCacheAsync();
         }
 
         private void UpdateGridColumnHeaders()
@@ -115,6 +148,11 @@ namespace MP3StudioPro
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             var s = SettingsService.Current;
+
+            if (_cacheLoadTask != null)
+            {
+                try { await _cacheLoadTask; } catch { }
+            }
 
             if (s.AutoLoadLibraryOnStart && _allSongs.Count == 0 && Directory.Exists(_baseMusicDirectory))
             {
@@ -270,98 +308,226 @@ namespace MP3StudioPro
             }
         }
 
+        private static string NormalizePath(string path) =>
+            Path.GetFullPath(path).TrimEnd('\\', '/');
+
+        private static bool IsNetworkPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+            try
+            {
+                string? root = Path.GetPathRoot(path);
+                if (!string.IsNullOrEmpty(root))
+                {
+                    return new DriveInfo(root).DriveType == DriveType.Network;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static List<string> DeduplicateRootFolders(IEnumerable<string> folders)
+        {
+            var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in folders)
+            {
+                if (!string.IsNullOrWhiteSpace(f))
+                {
+                    try { normalized.Add(NormalizePath(f)); } catch { }
+                }
+            }
+
+            var ordered = normalized.OrderBy(p => p.Length).ToList();
+            var roots = new List<string>(ordered.Count);
+            foreach (var candidate in ordered)
+            {
+                bool contained = false;
+                foreach (var root in roots)
+                {
+                    if (string.Equals(candidate, root, StringComparison.OrdinalIgnoreCase) ||
+                        candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        contained = true;
+                        break;
+                    }
+                }
+                if (!contained)
+                {
+                    roots.Add(candidate);
+                }
+            }
+            return roots;
+        }
+
+        private static List<string> EnumerateAudioFiles(IEnumerable<string> roots)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var results = new List<string>();
+            foreach (var root in roots)
+            {
+                try
+                {
+                    foreach (var file in Directory.EnumerateFiles(root, "*.*", AudioEnumOptions))
+                    {
+                        if (!SupportedAudioExtensions.Contains(Path.GetExtension(file))) continue;
+                        string norm = NormalizePath(file);
+                        if (seen.Add(norm))
+                        {
+                            results.Add(norm);
+                        }
+                    }
+                }
+                catch { }
+            }
+            return results;
+        }
+
+        private async Task<int> LoadSongsParallelAsync(List<string> filePaths, string statusPrefix)
+        {
+            if (filePaths.Count == 0) return 0;
+
+            bool hasNetwork = filePaths.Any(IsNetworkPath);
+            int degree = hasNetwork ? 3 : Math.Clamp(Environment.ProcessorCount, 4, 8);
+            const int batchSize = 75;
+
+            var batch = new List<SongItem>(batchSize);
+            var batchLock = new object();
+            int processed = 0;
+            int added = 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            long lastReportMs = -100;
+
+            ProgOperations.Maximum = filePaths.Count;
+            ProgOperations.Value = 0;
+
+            await Parallel.ForEachAsync(
+                filePaths,
+                new ParallelOptions { MaxDegreeOfParallelism = degree },
+                async (path, _) =>
+                {
+                    var item = SongItem.FromFile(path);
+                    List<SongItem>? toFlush = null;
+                    int currentProcessed = Interlocked.Increment(ref processed);
+
+                    if (item != null)
+                    {
+                        lock (batchLock)
+                        {
+                            batch.Add(item);
+                            if (batch.Count >= batchSize)
+                            {
+                                toFlush = new List<SongItem>(batch);
+                                batch.Clear();
+                            }
+                        }
+                    }
+
+                    long elapsed = sw.ElapsedMilliseconds;
+                    bool shouldReport = elapsed - Interlocked.Read(ref lastReportMs) >= 100 || currentProcessed == filePaths.Count;
+
+                    if (toFlush != null || shouldReport)
+                    {
+                        if (shouldReport) Interlocked.Exchange(ref lastReportMs, elapsed);
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (toFlush != null)
+                            {
+                                foreach (var s in toFlush) _allSongs.Add(s);
+                                added += toFlush.Count;
+                            }
+                            if (shouldReport)
+                            {
+                                ProgOperations.Value = currentProcessed;
+                                TxtGlobalStatus.Text = $"{statusPrefix} ({currentProcessed}/{filePaths.Count})...";
+                            }
+                        });
+                    }
+                });
+
+            List<SongItem>? remainder = null;
+            lock (batchLock)
+            {
+                if (batch.Count > 0)
+                {
+                    remainder = new List<SongItem>(batch);
+                    batch.Clear();
+                }
+            }
+            if (remainder != null)
+            {
+                foreach (var s in remainder) _allSongs.Add(s);
+                added += remainder.Count;
+            }
+            ProgOperations.Value = filePaths.Count;
+            return added;
+        }
+
         private async Task AddFilesOrDirectoriesAsync(string[] paths)
         {
             ProgOperations.Visibility = Visibility.Visible;
             TxtGlobalStatus.Text = "Escaneando archivos...";
 
-            foreach (var path in paths)
-            {
-                if (Directory.Exists(path))
-                {
-                    _loadedFolders.Add(Path.GetFullPath(path));
-                }
-                else if (File.Exists(path))
-                {
-                    string? dir = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                    {
-                        _loadedFolders.Add(Path.GetFullPath(dir));
-                    }
-                }
-            }
-
-            var mp3Paths = new List<string>();
+            var dirsToScan = new List<string>();
+            var directFiles = new List<string>();
 
             await Task.Run(() =>
             {
                 foreach (var path in paths)
                 {
-                    if (File.Exists(path))
+                    if (Directory.Exists(path))
                     {
-                        string ext = Path.GetExtension(path).ToLowerInvariant();
-                        if (ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav")
-                        {
-                            mp3Paths.Add(path);
-                        }
+                        dirsToScan.Add(path);
                     }
-                    else if (Directory.Exists(path))
+                    else if (File.Exists(path))
                     {
-                        try
-                        {
-                            var files = Directory.GetFiles(path, "*.*", SearchOption.AllDirectories)
-                                .Where(f =>
-                                {
-                                    string ext = Path.GetExtension(f).ToLowerInvariant();
-                                    return ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav";
-                                });
-                            mp3Paths.AddRange(files);
-                        }
-                        catch { }
+                        directFiles.Add(path);
                     }
                 }
             });
 
-            // Evitar duplicados normalizando rutas completas
-            var existingPaths = new HashSet<string>(_allSongs.Select(s => Path.GetFullPath(s.FilePath).TrimEnd('\\', '/')), StringComparer.OrdinalIgnoreCase);
-            var toLoad = mp3Paths
-                .Where(p => !existingPaths.Contains(Path.GetFullPath(p).TrimEnd('\\', '/')))
-                .GroupBy(p => Path.GetFullPath(p).TrimEnd('\\', '/'), StringComparer.OrdinalIgnoreCase)
-                .Select(g => g.First())
-                .ToList();
+            foreach (var dir in dirsToScan) _loadedFolders.Add(NormalizePath(dir));
+            foreach (var f in directFiles)
+            {
+                string? dir = Path.GetDirectoryName(f);
+                if (!string.IsNullOrEmpty(dir)) _loadedFolders.Add(NormalizePath(dir));
+            }
+
+            var existingPaths = new HashSet<string>(_allSongs.Select(s => NormalizePath(s.FilePath)), StringComparer.OrdinalIgnoreCase);
+
+            var (foundCount, toLoad) = await Task.Run(() =>
+            {
+                var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var f in directFiles)
+                {
+                    if (SupportedAudioExtensions.Contains(Path.GetExtension(f)))
+                    {
+                        found.Add(NormalizePath(f));
+                    }
+                }
+
+                var uniqueRoots = DeduplicateRootFolders(dirsToScan);
+                foreach (var f in EnumerateAudioFiles(uniqueRoots))
+                {
+                    found.Add(f);
+                }
+
+                var pending = found.Where(p => !existingPaths.Contains(p)).ToList();
+                return (found.Count, pending);
+            });
 
             if (toLoad.Count == 0)
             {
                 ProgOperations.Visibility = Visibility.Collapsed;
                 UpdateGlobalStatus();
-                if (mp3Paths.Count > 0)
+                if (foundCount > 0)
                 {
                     MessageBox.Show("Todas las canciones seleccionadas ya están presentes en la lista.\nNo se han añadido duplicados.", "Sin Duplicados", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 return;
             }
 
-            ProgOperations.Maximum = toLoad.Count;
-            ProgOperations.Value = 0;
-
-            int count = 0;
-            foreach (var p in toLoad)
-            {
-                count++;
-                TxtGlobalStatus.Text = $"Cargando metadatos ({count}/{toLoad.Count})...";
-                ProgOperations.Value = count;
-
-                SongItem? item = null;
-                await Task.Run(() =>
-                {
-                    item = SongItem.FromFile(p);
-                });
-
-                if (item != null)
-                {
-                    _allSongs.Add(item);
-                }
-            }
+            await LoadSongsParallelAsync(toLoad, "Cargando metadatos");
 
             ApplyFilter();
             ProgOperations.Visibility = Visibility.Collapsed;
@@ -388,7 +554,61 @@ namespace MP3StudioPro
             }
         }
 
-        private async Task RefreshLibraryAsync()
+        private void SetupFileWatchers()
+        {
+            DisposeFileWatchers();
+            if (!SettingsService.Current.EnableFileWatcher) return;
+
+            var roots = DeduplicateRootFolders(_loadedFolders.Concat(
+                string.IsNullOrWhiteSpace(_baseMusicDirectory) ? Array.Empty<string>() : new[] { _baseMusicDirectory }));
+
+            foreach (var root in roots)
+            {
+                if (!Directory.Exists(root)) continue;
+                try
+                {
+                    var w = new FileSystemWatcher(root)
+                    {
+                        IncludeSubdirectories = true,
+                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
+                        EnableRaisingEvents = true
+                    };
+                    FileSystemEventHandler onChanged = (_, e) =>
+                    {
+                        if (_isInternalFileOp || _batchCts != null) return;
+                        string ext = Path.GetExtension(e.FullPath);
+                        if (string.IsNullOrEmpty(ext) || SupportedAudioExtensions.Contains(ext))
+                        {
+                            Dispatcher.InvokeAsync(() =>
+                            {
+                                _watcherDebounceTimer.Stop();
+                                _watcherDebounceTimer.Start();
+                            });
+                        }
+                    };
+                    w.Created += onChanged;
+                    w.Deleted += onChanged;
+                    w.Renamed += (s, e) => onChanged(s, e);
+                    _watchers.Add(w);
+                }
+                catch (Exception ex)
+                {
+                    LogService.LogError("FileSystemWatcher", ex, root);
+                }
+            }
+        }
+
+        private void DisposeFileWatchers()
+        {
+            _watcherDebounceTimer.Stop();
+            foreach (var w in _watchers)
+            {
+                try { w.EnableRaisingEvents = false; w.Dispose(); } catch { }
+            }
+            _watchers.Clear();
+        }
+
+        private async Task RefreshLibraryAsync(bool silent = false)
         {
             TxtGlobalStatus.Text = LocalizationService.Get("Str_SyncingLibrary");
             ProgOperations.Visibility = Visibility.Visible;
@@ -403,107 +623,65 @@ namespace MP3StudioPro
 
             try
             {
-                // 1. Quitar canciones cuyos archivos hayan sido borrados externamente (en segundo plano para no congelar la UI)
+                // 1. Quitar canciones cuyos archivos hayan sido borrados externamente (en paralelo y en segundo plano)
                 var snapshot = _allSongs.ToList();
-                var missingSongs = await Task.Run(() => snapshot.Where(s => !File.Exists(s.FilePath)).ToList());
-            foreach (var missing in missingSongs)
-            {
-                if (_playingSong == missing) StopPlayback();
-                _allSongs.Remove(missing);
-                _displaySongs.Remove(missing);
-                if (_currentSong == missing)
-                {
-                    _currentSong = null;
-                    ClearDetailPanel();
-                }
-                removedCount++;
-            }
-
-            // 2. Recopilar carpetas a escanear
-            var foldersToScan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var f in _loadedFolders)
-            {
-                if (Directory.Exists(f)) foldersToScan.Add(Path.GetFullPath(f));
-            }
-
-            if (!string.IsNullOrWhiteSpace(_baseMusicDirectory) && Directory.Exists(_baseMusicDirectory))
-            {
-                foldersToScan.Add(Path.GetFullPath(_baseMusicDirectory));
-            }
-
-            foreach (var s in _allSongs)
-            {
-                string? dir = Path.GetDirectoryName(s.FilePath);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                {
-                    foldersToScan.Add(Path.GetFullPath(dir));
-                }
-            }
-
-            if (foldersToScan.Count == 0)
-            {
-                ProgOperations.Visibility = Visibility.Collapsed;
-                UpdateGlobalStatus();
-                MessageBox.Show("No hay carpetas activas para refrescar.\n\nUtiliza 'Añadir Carpeta...' o configura la 'Carpeta Base de Música' para sincronizar tu colección.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            // 3. Buscar nuevos archivos de audio en las carpetas
-            var existingPaths = new HashSet<string>(_allSongs.Select(s => Path.GetFullPath(s.FilePath).TrimEnd('\\', '/')), StringComparer.OrdinalIgnoreCase);
-            var newFiles = new List<string>();
-
-            await Task.Run(() =>
-            {
-                foreach (var folder in foldersToScan)
-                {
-                    try
+                var missingBag = new System.Collections.Concurrent.ConcurrentBag<SongItem>();
+                int existsDegree = snapshot.Any(s => IsNetworkPath(s.FilePath)) ? 4 : Math.Clamp(Environment.ProcessorCount, 4, 8);
+                await Parallel.ForEachAsync(
+                    snapshot,
+                    new ParallelOptions { MaxDegreeOfParallelism = existsDegree },
+                    (s, _) =>
                     {
-                        var found = Directory.GetFiles(folder, "*.*", SearchOption.AllDirectories)
-                            .Where(f =>
-                            {
-                                string ext = Path.GetExtension(f).ToLowerInvariant();
-                                return ext is ".mp3" or ".opus" or ".m4a" or ".aac" or ".flac" or ".wav";
-                            });
-
-                        foreach (var file in found)
-                        {
-                            string norm = Path.GetFullPath(file).TrimEnd('\\', '/');
-                            if (!existingPaths.Contains(norm))
-                            {
-                                existingPaths.Add(norm);
-                                newFiles.Add(file);
-                            }
-                        }
-                    }
-                    catch { }
-                }
-            });
-
-            if (newFiles.Count > 0)
-            {
-                ProgOperations.Maximum = newFiles.Count;
-                ProgOperations.Value = 0;
-
-                for (int i = 0; i < newFiles.Count; i++)
-                {
-                    string p = newFiles[i];
-                    TxtGlobalStatus.Text = $"Cargando canciones nuevas ({i + 1}/{newFiles.Count})...";
-                    ProgOperations.Value = i + 1;
-
-                    SongItem? item = null;
-                    await Task.Run(() =>
-                    {
-                        item = SongItem.FromFile(p);
+                        if (!File.Exists(s.FilePath)) missingBag.Add(s);
+                        return ValueTask.CompletedTask;
                     });
 
-                    if (item != null)
+                var missingSongs = missingBag.ToList();
+                foreach (var missing in missingSongs)
+                {
+                    if (_playingSong == missing) StopPlayback();
+                    _allSongs.Remove(missing);
+                    _displaySongs.Remove(missing);
+                    if (_currentSong == missing)
                     {
-                        _allSongs.Add(item);
-                        addedCount++;
+                        _currentSong = null;
+                        ClearDetailPanel();
                     }
+                    removedCount++;
                 }
-            }
+
+                // 2. Recopilar carpetas raíz deduplicadas (elimina subcarpetas ya contenidas en otra raíz)
+                var candidateFolders = new List<string>(_loadedFolders);
+                if (!string.IsNullOrWhiteSpace(_baseMusicDirectory))
+                {
+                    candidateFolders.Add(_baseMusicDirectory);
+                }
+                foreach (var s in _allSongs)
+                {
+                    string? dir = Path.GetDirectoryName(s.FilePath);
+                    if (!string.IsNullOrEmpty(dir)) candidateFolders.Add(dir);
+                }
+
+                var foldersToScan = await Task.Run(() =>
+                    DeduplicateRootFolders(candidateFolders).Where(Directory.Exists).ToList());
+
+                if (foldersToScan.Count == 0)
+                {
+                    ProgOperations.Visibility = Visibility.Collapsed;
+                    UpdateGlobalStatus();
+                    MessageBox.Show("No hay carpetas activas para refrescar.\n\nUtiliza 'Añadir Carpeta...' o configura la 'Carpeta Base de Música' para sincronizar tu colección.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                // 3. Enumerar cada raíz una sola vez usando EnumerateFiles y HashSet
+                var existingPaths = new HashSet<string>(_allSongs.Select(s => NormalizePath(s.FilePath)), StringComparer.OrdinalIgnoreCase);
+                var newFiles = await Task.Run(() =>
+                    EnumerateAudioFiles(foldersToScan).Where(p => !existingPaths.Contains(p)).ToList());
+
+                if (newFiles.Count > 0)
+                {
+                    addedCount = await LoadSongsParallelAsync(newFiles, "Cargando canciones nuevas");
+                }
 
                 ApplyFilter();
                 UpdateGlobalStatus();
@@ -515,16 +693,19 @@ namespace MP3StudioPro
                 if (BusyOverlay != null) BusyOverlay.Visibility = Visibility.Collapsed;
             }
 
-            if (addedCount > 0 || removedCount > 0)
+            if (!silent)
             {
-                string msg = "✓ Sincronización de biblioteca completada:";
-                if (addedCount > 0) msg += $"\n• {addedCount} canción(es) nueva(s) agregada(s) a la lista.";
-                if (removedCount > 0) msg += $"\n• {removedCount} canción(es) eliminada(s) del disco retirada(s).";
-                MessageBox.Show(msg, "Biblioteca Sincronizada", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                MessageBox.Show("✓ Tu biblioteca ya está completamente sincronizada con el disco.\n\nNo se detectaron canciones nuevas ni eliminadas.", "Biblioteca al Día", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (addedCount > 0 || removedCount > 0)
+                {
+                    string msg = "✓ Sincronización de biblioteca completada:";
+                    if (addedCount > 0) msg += $"\n• {addedCount} canción(es) nueva(s) agregada(s) a la lista.";
+                    if (removedCount > 0) msg += $"\n• {removedCount} canción(es) eliminada(s) del disco retirada(s).";
+                    MessageBox.Show(msg, "Biblioteca Sincronizada", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show("✓ Tu biblioteca ya está completamente sincronizada con el disco.\n\nNo se detectaron canciones nuevas ni eliminadas.", "Biblioteca al Día", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
         }
 
@@ -547,6 +728,7 @@ namespace MP3StudioPro
 
         private void MainWindow_Closing(object? sender, CancelEventArgs e)
         {
+            DisposeFileWatchers();
             _coverLoadCts?.Cancel();
             _coverLoadCts?.Dispose();
             _coverLoadCts = null;
@@ -557,51 +739,93 @@ namespace MP3StudioPro
             }
         }
 
-        private void LoadLibraryCache()
+        private async Task LoadLibraryCacheAsync()
         {
             try
             {
-                string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MP3StudioPro");
-                string cacheFile = Path.Combine(cacheDir, "library_cache.json");
-
-                if (!File.Exists(cacheFile)) return;
-
-                string json = File.ReadAllText(cacheFile);
-                var options = new System.Text.Json.JsonSerializerOptions
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var loaded = await Task.Run(async () =>
                 {
-                    NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals
-                };
-                var cache = System.Text.Json.JsonSerializer.Deserialize<LibraryCache>(json, options);
-                if (cache == null || cache.Songs == null || cache.Songs.Count == 0) return;
+                    string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MP3StudioPro");
+                    string cacheFile = Path.Combine(cacheDir, "library_cache.json");
+                    if (!File.Exists(cacheFile)) return (Cache: (LibraryCache?)null, ValidFolders: new List<string>(), BaseDir: (string?)null, Items: new List<SongItem>());
 
-                if (!string.IsNullOrEmpty(cache.BaseMusicDirectory) && Directory.Exists(cache.BaseMusicDirectory))
-                {
-                    _baseMusicDirectory = cache.BaseMusicDirectory;
-                }
-
-                if (cache.LoadedFolders != null)
-                {
-                    foreach (var f in cache.LoadedFolders)
+                    string json = File.ReadAllText(cacheFile);
+                    var options = new System.Text.Json.JsonSerializerOptions
                     {
-                        if (Directory.Exists(f)) _loadedFolders.Add(f);
+                        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals
+                    };
+                    var cache = System.Text.Json.JsonSerializer.Deserialize<LibraryCache>(json, options);
+                    if (cache == null || cache.Songs == null || cache.Songs.Count == 0)
+                        return (Cache: (LibraryCache?)null, ValidFolders: new List<string>(), BaseDir: (string?)null, Items: new List<SongItem>());
+
+                    string? validBaseDir = (!string.IsNullOrEmpty(cache.BaseMusicDirectory) && Directory.Exists(cache.BaseMusicDirectory))
+                        ? cache.BaseMusicDirectory
+                        : null;
+
+                    var validFolders = new List<string>();
+                    if (cache.LoadedFolders != null)
+                    {
+                        foreach (var f in cache.LoadedFolders)
+                        {
+                            if (Directory.Exists(f)) validFolders.Add(f);
+                        }
                     }
+
+                    bool hasNetwork = cache.Songs.Any(dto => IsNetworkPath(dto.FilePath));
+                    int degree = hasNetwork ? 4 : Math.Clamp(Environment.ProcessorCount, 4, 8);
+                    var itemsBag = new System.Collections.Concurrent.ConcurrentBag<SongItem>();
+
+                    await Parallel.ForEachAsync(
+                        cache.Songs,
+                        new ParallelOptions { MaxDegreeOfParallelism = degree },
+                        (dto, _) =>
+                        {
+                            if (File.Exists(dto.FilePath))
+                            {
+                                itemsBag.Add(SongItem.FromCacheDto(dto));
+                            }
+                            return ValueTask.CompletedTask;
+                        });
+
+                    return (Cache: cache, ValidFolders: validFolders, BaseDir: validBaseDir, Items: itemsBag.ToList());
+                });
+
+                if (loaded.Cache == null) return;
+
+                if (!string.IsNullOrEmpty(loaded.BaseDir))
+                {
+                    _baseMusicDirectory = loaded.BaseDir;
+                }
+                foreach (var f in loaded.ValidFolders)
+                {
+                    _loadedFolders.Add(f);
                 }
 
                 _allSongs.Clear();
-                foreach (var dto in cache.Songs)
+                const int chunkSize = 100;
+                for (int i = 0; i < loaded.Items.Count; i += chunkSize)
                 {
-                    if (File.Exists(dto.FilePath))
+                    int end = Math.Min(i + chunkSize, loaded.Items.Count);
+                    for (int j = i; j < end; j++)
                     {
-                        _allSongs.Add(SongItem.FromCacheDto(dto));
+                        _allSongs.Add(loaded.Items[j]);
+                    }
+                    if (end < loaded.Items.Count)
+                    {
+                        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
 
+                sw.Stop();
                 ApplyFilter();
                 UpdateGlobalStatus();
-                TxtGlobalStatus.Text = $"{_allSongs.Count} canciones restauradas de la biblioteca";
+                TxtGlobalStatus.Text = $"{_allSongs.Count} canciones restauradas de la biblioteca ({sw.ElapsedMilliseconds} ms)";
 
-                // Iniciar la carga progresiva de carátulas en segundo plano
+                // Iniciar validación incremental en segundo plano (tamaño/fecha) y carga progresiva de carátulas
+                SetupFileWatchers();
                 StartProgressiveCoverLoading();
+                _ = ValidateCachedSongsInBackgroundAsync(loaded.Items.ToList());
             }
             catch (Exception ex)
             {
@@ -609,34 +833,160 @@ namespace MP3StudioPro
             }
         }
 
-        private static string GetLocalCoverCachePath(string filePath)
+        private async Task ValidateCachedSongsInBackgroundAsync(List<SongItem> songs)
+        {
+            if (songs.Count == 0) return;
+            bool hasNetwork = songs.Any(s => IsNetworkPath(s.FilePath));
+            int degree = hasNetwork ? 3 : Math.Clamp(Environment.ProcessorCount, 4, 8);
+            bool anyChanged = false;
+            var changedList = new System.Collections.Concurrent.ConcurrentBag<(SongItem Target, SongItem Fresh)>();
+            var missingList = new System.Collections.Concurrent.ConcurrentBag<SongItem>();
+
+            await Parallel.ForEachAsync(
+                songs,
+                new ParallelOptions { MaxDegreeOfParallelism = degree },
+                (song, _) =>
+                {
+                    try
+                    {
+                        var fi = new FileInfo(song.FilePath);
+                        if (!fi.Exists)
+                        {
+                            missingList.Add(song);
+                            return ValueTask.CompletedTask;
+                        }
+
+                        bool isLegacyStamp = song.FileSize == 0 || song.LastWriteTimeUtc == DateTime.MinValue;
+                        bool fileModified = !isLegacyStamp &&
+                            (fi.Length != song.FileSize || Math.Abs((fi.LastWriteTimeUtc - song.LastWriteTimeUtc).TotalSeconds) > 1.0);
+
+                        if (fileModified)
+                        {
+                            var fresh = SongItem.FromFile(song.FilePath);
+                            changedList.Add((song, fresh));
+                        }
+                        else if (isLegacyStamp)
+                        {
+                            song.FileSize = fi.Length;
+                            song.LastWriteTimeUtc = fi.LastWriteTimeUtc;
+                            anyChanged = true;
+                        }
+                    }
+                    catch { }
+                    return ValueTask.CompletedTask;
+                });
+
+            var missing = missingList.ToList();
+            var changed = changedList.ToList();
+
+            if (missing.Count > 0 || changed.Count > 0)
+            {
+                anyChanged = true;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var m in missing)
+                    {
+                        _allSongs.Remove(m);
+                        _displaySongs.Remove(m);
+                        if (_currentSong == m)
+                        {
+                            _currentSong = null;
+                            ClearDetailPanel();
+                        }
+                    }
+                    foreach (var (target, fresh) in changed)
+                    {
+                        target.Title = fresh.Title;
+                        target.Artist = fresh.Artist;
+                        target.Album = fresh.Album;
+                        target.Year = fresh.Year;
+                        target.Track = fresh.Track;
+                        target.TrackTotal = fresh.TrackTotal;
+                        target.Genre = fresh.Genre;
+                        target.Comment = fresh.Comment;
+                        target.Duration = fresh.Duration;
+                        target.Bitrate = fresh.Bitrate;
+                        target.HasLyrics = fresh.HasLyrics;
+                        target.LyricsLoaded = fresh.LyricsLoaded;
+                        if (fresh.LyricsLoaded) target.Lyrics = fresh.Lyrics;
+                        target.HasCover = fresh.HasCover;
+                        target.SetCoverSilently(null, fresh.CoverImage);
+                        target.FileSize = fresh.FileSize;
+                        target.LastWriteTimeUtc = fresh.LastWriteTimeUtc;
+                        target.IsDirty = false;
+                        if (_currentSong == target) LoadSongIntoDetail(target);
+                    }
+                    ApplyFilter();
+                    UpdateGlobalStatus();
+                });
+            }
+
+            if (anyChanged)
+            {
+                _ = Task.Run(SaveLibraryCache);
+            }
+            _ = Task.Run(() => CleanupOrphanCoverCache(songs));
+        }
+
+        private static string GetLocalCoverCachePath(string filePath, long fileSize = 0, DateTime? lastWriteUtc = null)
         {
             string coversDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MP3StudioPro", "covers");
             if (!Directory.Exists(coversDir))
             {
                 Directory.CreateDirectory(coversDir);
             }
-            string hash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(filePath.ToLowerInvariant())));
+            long ticks = (lastWriteUtc ?? DateTime.MinValue).Ticks;
+            string key = $"{filePath.ToLowerInvariant()}|{fileSize}|{ticks}";
+            string hash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
             return Path.Combine(coversDir, $"{hash}.jpg");
         }
 
-        private static void SaveLocalCoverCache(string filePath, byte[]? bytes)
+        private static void SaveLocalCoverCache(string filePath, byte[]? bytes, long fileSize = 0, DateTime? lastWriteUtc = null)
         {
             try
             {
                 if (bytes == null || bytes.Length == 0) return;
-                string localCache = GetLocalCoverCachePath(filePath);
-                File.WriteAllBytes(localCache, bytes);
+                // Guardar miniatura JPEG de 96 px en disco para reducir espacio y acelerar lectura
+                byte[]? thumb = SongItem.CreateThumbnailJpegBytes(bytes, 96) ?? bytes;
+                string localCache = GetLocalCoverCachePath(filePath, fileSize, lastWriteUtc);
+                File.WriteAllBytes(localCache, thumb);
             }
             catch { }
         }
 
-        private static void DeleteLocalCoverCache(string filePath)
+        private static void DeleteLocalCoverCache(string filePath, long fileSize = 0, DateTime? lastWriteUtc = null)
         {
             try
             {
-                string localCache = GetLocalCoverCachePath(filePath);
+                string localCache = GetLocalCoverCachePath(filePath, fileSize, lastWriteUtc);
                 if (File.Exists(localCache)) File.Delete(localCache);
+            }
+            catch { }
+        }
+
+        private static void CleanupOrphanCoverCache(IEnumerable<SongItem> songs)
+        {
+            try
+            {
+                string coversDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MP3StudioPro", "covers");
+                if (!Directory.Exists(coversDir)) return;
+
+                var validFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var s in songs)
+                {
+                    if (!s.HasCover) continue;
+                    string p = GetLocalCoverCachePath(s.FilePath, s.FileSize, s.LastWriteTimeUtc);
+                    validFiles.Add(Path.GetFileName(p));
+                }
+
+                foreach (var file in Directory.EnumerateFiles(coversDir, "*.jpg"))
+                {
+                    string name = Path.GetFileName(file);
+                    if (!validFiles.Contains(name))
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
+                }
             }
             catch { }
         }
@@ -652,7 +1002,8 @@ namespace MP3StudioPro
             lock (_allSongs)
             {
                 var displayList = _displaySongs.Where(s => s.HasCover && s.CoverImage == null).ToList();
-                var remaining = _allSongs.Where(s => s.HasCover && s.CoverImage == null && !displayList.Contains(s)).ToList();
+                var displaySet = new HashSet<SongItem>(displayList);
+                var remaining = _allSongs.Where(s => s.HasCover && s.CoverImage == null && !displaySet.Contains(s)).ToList();
                 songsToLoad = displayList.Concat(remaining).ToList();
             }
 
@@ -662,33 +1013,38 @@ namespace MP3StudioPro
             {
                 try
                 {
-                    int count = 0;
-                    foreach (var song in songsToLoad)
-                    {
-                        if (token.IsCancellationRequested) break;
-                        if (song.CoverImage != null) continue;
+                    const int batchSize = 20;
+                    var batch = new List<(SongItem Song, BitmapImage? Bmp, bool NoCover)>(batchSize);
+                    var batchLock = new object();
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    long lastFlushMs = 0;
 
-                        try
+                    await Parallel.ForEachAsync(
+                        songsToLoad,
+                        new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token },
+                        async (song, ct) =>
                         {
-                            string localCache = GetLocalCoverCachePath(song.FilePath);
-                            byte[]? rawBytes = null;
-                            BitmapImage? frozenBmp = null;
+                            if (song.CoverImage != null) return;
 
-                            // 1. Probar desde caché local en SSD ultrarrápido
+                            string localCache = GetLocalCoverCachePath(song.FilePath, song.FileSize, song.LastWriteTimeUtc);
+                            BitmapImage? frozenBmp = null;
+                            bool noCover = false;
+
+                            // 1. Probar miniatura desde caché local en SSD
                             if (File.Exists(localCache))
                             {
                                 try
                                 {
-                                    rawBytes = await File.ReadAllBytesAsync(localCache, token);
-                                    if (rawBytes != null && rawBytes.Length > 0)
+                                    byte[] cachedBytes = await File.ReadAllBytesAsync(localCache, ct);
+                                    if (cachedBytes.Length > 0)
                                     {
-                                        frozenBmp = SongItem.CreateFrozenBitmap(rawBytes, 80);
+                                        frozenBmp = SongItem.CreateFrozenBitmap(cachedBytes, 96);
                                     }
                                 }
                                 catch { }
                             }
 
-                            // 2. Si aún no está en caché local, leer de las etiquetas del archivo
+                            // 2. Si no está en caché, leer carátula del archivo y guardar solo miniatura 96 px JPEG
                             if (frozenBmp == null && File.Exists(song.FilePath))
                             {
                                 try
@@ -696,42 +1052,88 @@ namespace MP3StudioPro
                                     using var file = TagLib.File.Create(song.FilePath);
                                     if (file.Tag.Pictures != null && file.Tag.Pictures.Length > 0)
                                     {
-                                        rawBytes = file.Tag.Pictures[0].Data.Data;
+                                        byte[]? rawBytes = file.Tag.Pictures[0].Data.Data;
                                         if (rawBytes != null && rawBytes.Length > 0)
                                         {
-                                            frozenBmp = SongItem.CreateFrozenBitmap(rawBytes, 80);
-                                            SaveLocalCoverCache(song.FilePath, rawBytes);
+                                            frozenBmp = SongItem.CreateFrozenBitmap(rawBytes, 96);
+                                            SaveLocalCoverCache(song.FilePath, rawBytes, song.FileSize, song.LastWriteTimeUtc);
                                         }
                                     }
                                     else
                                     {
-                                        _ = Dispatcher.InvokeAsync(() => song.HasCover = false,
-                                            System.Windows.Threading.DispatcherPriority.Background);
+                                        noCover = true;
                                     }
                                 }
                                 catch { }
                             }
 
-                            // 3. Si se obtuvo carátula, aplicarla suavemente en la UI
-                            if (frozenBmp != null)
+                            if (frozenBmp == null && !noCover) return;
+
+                            List<(SongItem Song, BitmapImage? Bmp, bool NoCover)>? toFlush = null;
+                            lock (batchLock)
+                            {
+                                batch.Add((song, frozenBmp, noCover));
+                                long elapsed = sw.ElapsedMilliseconds;
+                                if (batch.Count >= batchSize || elapsed - lastFlushMs >= 60)
+                                {
+                                    lastFlushMs = elapsed;
+                                    toFlush = new List<(SongItem, BitmapImage?, bool)>(batch);
+                                    batch.Clear();
+                                }
+                            }
+
+                            if (toFlush != null)
                             {
                                 _ = Dispatcher.InvokeAsync(() =>
                                 {
-                                    song.SetCoverSilently(rawBytes, frozenBmp);
-                                    if (_currentSong == song)
+                                    foreach (var entry in toFlush)
                                     {
-                                        ImgDetailCover.Source = frozenBmp;
+                                        if (entry.NoCover)
+                                        {
+                                            entry.Song.HasCover = false;
+                                        }
+                                        else if (entry.Bmp != null)
+                                        {
+                                            entry.Song.SetCoverSilently(null, entry.Bmp);
+                                            if (_currentSong == entry.Song)
+                                            {
+                                                ImgDetailCover.Source = entry.Bmp;
+                                            }
+                                        }
                                     }
                                 }, System.Windows.Threading.DispatcherPriority.Background);
                             }
+                        });
+
+                    List<(SongItem Song, BitmapImage? Bmp, bool NoCover)>? remainder = null;
+                    lock (batchLock)
+                    {
+                        if (batch.Count > 0)
+                        {
+                            remainder = new List<(SongItem, BitmapImage?, bool)>(batch);
+                            batch.Clear();
                         }
-                        catch { }
-
-                        count++;
-
-                        // Cadencia suave: primeras 25 (en pantalla) cargan en ~5ms, resto con 12ms para no saturar disco/red
-                        int delay = count <= 25 ? 5 : 12;
-                        await Task.Delay(delay, token);
+                    }
+                    if (remainder != null)
+                    {
+                        _ = Dispatcher.InvokeAsync(() =>
+                        {
+                            foreach (var entry in remainder)
+                            {
+                                if (entry.NoCover)
+                                {
+                                    entry.Song.HasCover = false;
+                                }
+                                else if (entry.Bmp != null)
+                                {
+                                    entry.Song.SetCoverSilently(null, entry.Bmp);
+                                    if (_currentSong == entry.Song)
+                                    {
+                                        ImgDetailCover.Source = entry.Bmp;
+                                    }
+                                }
+                            }
+                        }, System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
                 catch (OperationCanceledException) { }
@@ -778,6 +1180,7 @@ namespace MP3StudioPro
 
                 var cache = new LibraryCache
                 {
+                    SchemaVersion = 2,
                     BaseMusicDirectory = baseDir,
                     LoadedFolders = folders,
                     Songs = snapshot
@@ -789,7 +1192,9 @@ namespace MP3StudioPro
                     NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals
                 };
                 string json = System.Text.Json.JsonSerializer.Serialize(cache, options);
-                File.WriteAllText(cacheFile, json);
+                string tmpFile = cacheFile + ".tmp";
+                File.WriteAllText(tmpFile, json);
+                File.Move(tmpFile, cacheFile, overwrite: true);
             }
             catch (Exception ex)
             {
@@ -859,33 +1264,51 @@ namespace MP3StudioPro
         {
             if (BtnClearSearch != null)
                 BtnClearSearch.Visibility = string.IsNullOrEmpty(TxtSearch.Text) ? Visibility.Collapsed : Visibility.Visible;
-            ApplyFilter();
+            _searchDebounceTimer.Stop();
+            _searchDebounceTimer.Start();
         }
 
         private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
         {
+            _searchDebounceTimer.Stop();
             TxtSearch.Text = string.Empty;
+            ApplyFilter();
             TxtSearch.Focus();
         }
 
         private void ApplyFilter()
         {
             string query = TxtSearch?.Text?.Trim().ToLowerInvariant() ?? "";
-            _displaySongs.Clear();
 
             var filtered = string.IsNullOrEmpty(query)
                 ? _allSongs
-                : _allSongs.Where(s =>
-                    (s.Title?.ToLowerInvariant().Contains(query) ?? false) ||
-                    (s.Artist?.ToLowerInvariant().Contains(query) ?? false) ||
-                    (s.Album?.ToLowerInvariant().Contains(query) ?? false) ||
-                    (s.FileName?.ToLowerInvariant().Contains(query) ?? false));
+                : _allSongs.Where(s => s.SearchText.Contains(query, StringComparison.Ordinal));
 
-            foreach (var item in filtered
+            var ordered = filtered
                 .OrderBy(s => s.Artist ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(s => s.Title ?? string.Empty, StringComparer.CurrentCultureIgnoreCase))
+                .ThenBy(s => s.Title ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+            bool unchanged = ordered.Count == _displaySongs.Count;
+            if (unchanged)
             {
-                _displaySongs.Add(item);
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    if (!ReferenceEquals(ordered[i], _displaySongs[i]))
+                    {
+                        unchanged = false;
+                        break;
+                    }
+                }
+            }
+
+            if (!unchanged)
+            {
+                _displaySongs.Clear();
+                foreach (var item in ordered)
+                {
+                    _displaySongs.Add(item);
+                }
             }
 
             if (GridSongs?.Columns != null && GridSongs.Columns.Count > 3)
@@ -1007,7 +1430,15 @@ namespace MP3StudioPro
                 SyncDetailToSong(_currentSong);
                 if (_currentSong.IsDirty)
                 {
-                    try { _currentSong.SaveTags(); } catch { }
+                    try
+                    {
+                        _currentSong.SaveTags();
+                    }
+                    catch (Exception ex)
+                    {
+                        LogService.LogError("AutoSave.SelectionChanged", ex, _currentSong.FilePath);
+                        TxtGlobalStatus.Text = $"⚠ Error al autoguardar '{_currentSong.FileName}': {ex.Message}";
+                    }
                 }
             }
 
@@ -1025,12 +1456,18 @@ namespace MP3StudioPro
             TxtDetailSongName.Text = !string.IsNullOrWhiteSpace(item.Title) ? item.Title : item.FileName;
             TxtDetailFileName.Text = item.FileName;
 
+            // Cargar letra bajo demanda si proviene de la caché v2 (solo HasLyrics)
+            if (!item.LyricsLoaded && item.HasLyrics)
+            {
+                item.EnsureLyricsLoaded();
+            }
+
             // Cargar carátula bajo demanda si proviene de la caché y aún no está en memoria
             if (item.CoverImage == null && item.HasCover && File.Exists(item.FilePath))
             {
                 try
                 {
-                    string localCache = GetLocalCoverCachePath(item.FilePath);
+                    string localCache = GetLocalCoverCachePath(item.FilePath, item.FileSize, item.LastWriteTimeUtc);
                     byte[]? bytes = null;
                     if (File.Exists(localCache))
                     {
@@ -1042,12 +1479,12 @@ namespace MP3StudioPro
                         if (file.Tag.Pictures != null && file.Tag.Pictures.Length > 0)
                         {
                             bytes = file.Tag.Pictures[0].Data.Data;
-                            SaveLocalCoverCache(item.FilePath, bytes);
+                            SaveLocalCoverCache(item.FilePath, bytes, item.FileSize, item.LastWriteTimeUtc);
                         }
                     }
                     if (bytes != null && bytes.Length > 0)
                     {
-                        item.SetCoverSilently(bytes, SongItem.CreateFrozenBitmap(bytes, 140));
+                        item.SetCoverSilently(null, SongItem.CreateFrozenBitmap(bytes, 140));
                     }
                 }
                 catch { }
@@ -1517,73 +1954,94 @@ namespace MP3StudioPro
                 "Búsqueda Masiva de Álbum y Carátula", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
-            ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = targets.Count;
-            ProgOperations.Value = 0;
+            await RunBatchIdentifyAlbumAsync(targets);
+        }
 
-            int found = 0;
-            int notFound = 0;
+        private async Task RunBatchIdentifyAlbumAsync(List<SongItem> targets)
+        {
+            var token = BeginBatch(targets.Count);
+            int processed = 0;
+            int done = 0;
+            bool cancelled = false;
+            var failed = new System.Collections.Concurrent.ConcurrentBag<(SongItem Song, string Error)>();
 
-            for (int i = 0; i < targets.Count; i++)
+            try
             {
-                var song = targets[i];
-                ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = $"Identificando ({i + 1}/{targets.Count}): {song.Title}...";
-
-                if (!string.IsNullOrWhiteSpace(song.Title))
-                {
-                    var match = await MusicMetadataService.LookupAlbumAndCoverAsync(song.Title, song.Artist);
-                    if (match.Success)
+                await Parallel.ForEachAsync(
+                    targets,
+                    new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token },
+                    async (song, ct) =>
                     {
-                        if (!string.IsNullOrWhiteSpace(match.Album)) song.Album = match.Album;
-                        if (!string.IsNullOrWhiteSpace(match.Artist) && string.IsNullOrWhiteSpace(song.Artist)) song.Artist = match.Artist;
-                        if (match.Year > 0) song.Year = match.Year;
-                        if (!string.IsNullOrWhiteSpace(match.Genre) && string.IsNullOrWhiteSpace(song.Genre)) song.Genre = match.Genre;
-                        if (match.TrackNumber > 0) song.Track = match.TrackNumber;
-                        if (match.TrackCount > 0) song.TrackTotal = match.TrackCount;
-
-                        if (match.CoverBytes != null && match.CoverBytes.Length > 0)
+                        if (string.IsNullOrWhiteSpace(song.Title))
                         {
-                            song.CoverBytes = match.CoverBytes;
-                            SaveLocalCoverCache(song.FilePath, match.CoverBytes);
+                            failed.Add((song, "Título vacío"));
+                            int curEmpty = Interlocked.Increment(ref processed);
+                            await Dispatcher.InvokeAsync(() => ProgOperations.Value = curEmpty);
+                            return;
                         }
 
-                        if (_playingSong == song)
+                        var match = await MusicMetadataService.LookupAlbumAndCoverAsync(song.Title, song.Artist, ct);
+                        if (match.Success)
                         {
-                            StopPlayback();
-                            await Task.Delay(200);
+                            bool saveOk = false;
+                            string? saveErr = null;
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                if (!string.IsNullOrWhiteSpace(match.Album)) song.Album = match.Album;
+                                if (!string.IsNullOrWhiteSpace(match.Artist) && string.IsNullOrWhiteSpace(song.Artist)) song.Artist = match.Artist;
+                                if (match.Year > 0) song.Year = match.Year;
+                                if (!string.IsNullOrWhiteSpace(match.Genre) && string.IsNullOrWhiteSpace(song.Genre)) song.Genre = match.Genre;
+                                if (match.TrackNumber > 0) song.Track = match.TrackNumber;
+                                if (match.TrackCount > 0) song.TrackTotal = match.TrackCount;
+                                if (match.CoverBytes != null && match.CoverBytes.Length > 0)
+                                {
+                                    song.CoverBytes = match.CoverBytes;
+                                    SaveLocalCoverCache(song.FilePath, match.CoverBytes, song.FileSize, song.LastWriteTimeUtc);
+                                }
+                                if (_playingSong == song) StopPlayback();
+                                try
+                                {
+                                    song.SaveTags();
+                                    song.Status = "✓ Álbum/Carátula guardados";
+                                    saveOk = true;
+                                }
+                                catch (Exception ex)
+                                {
+                                    saveErr = ex.Message;
+                                }
+                            });
+                            if (saveOk) Interlocked.Increment(ref done);
+                            else failed.Add((song, saveErr ?? "Error al guardar etiquetas"));
+                        }
+                        else
+                        {
+                            failed.Add((song, match.Error ?? "No identificado"));
                         }
 
-                        try
+                        int cur = Interlocked.Increment(ref processed);
+                        await Dispatcher.InvokeAsync(() =>
                         {
-                            song.SaveTags();
-                            song.Status = "✓ Álbum/Carátula guardados";
-                        }
-                        catch { }
-
-                        found++;
-                    }
-                    else
-                    {
-                        notFound++;
-                    }
-                }
-                else
-                {
-                    notFound++;
-                }
-
-                // Pequeño retardo de cortesía entre peticiones
-                await Task.Delay(100);
+                            ProgOperations.Value = cur;
+                            TxtGlobalStatus.Text = $"Identificando ({cur}/{targets.Count}): {song.Title}...";
+                        });
+                    });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                EndBatch();
+                if (_currentSong != null) LoadSongIntoDetail(_currentSong);
+                _ = Task.Run(SaveLibraryCache);
             }
 
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
-
-            if (_currentSong != null) LoadSongIntoDetail(_currentSong);
-
-            MessageBox.Show($"Búsqueda masiva de álbumes y carátulas finalizada.\n\n✓ {found} canciones actualizadas con álbum y carátula HD." + (notFound > 0 ? $"\n— {notFound} canciones no se pudieron identificar." : ""),
-                "Proceso Completado", MessageBoxButton.OK, MessageBoxImage.Information);
+            var failedList = failed.ToList();
+            if (ShowBatchSummaryAndAskRetry("Búsqueda Masiva de Álbum y Carátula", done, failedList, cancelled, targets.Count))
+            {
+                await RunBatchIdentifyAlbumAsync(failedList.Select(x => x.Song).ToList());
+            }
         }
 
         private void MenuIdentifyAlbum_Click(object sender, RoutedEventArgs e)
@@ -1678,54 +2136,87 @@ namespace MP3StudioPro
                 return;
             }
 
-            if (MessageBox.Show($"¿Deseas buscar e incrustar automáticamente las letras de {targets.Count} canciones desde LRCLIB?\n\nLas letras encontradas se guardarán directamente en los archivos MP3.",
+            if (MessageBox.Show($"¿Deseas buscar e incrustar automáticamente las letras de {targets.Count} canciones desde LRCLIB?\n\nLas letras encontradas se guardarán directamente en los archivos.",
                 "Búsqueda Masiva de Letras", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
-            ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = targets.Count;
-            ProgOperations.Value = 0;
+            await RunBatchLyricsAsync(targets);
+        }
 
-            int found = 0;
-            int notFound = 0;
+        private async Task RunBatchLyricsAsync(List<SongItem> targets)
+        {
+            var token = BeginBatch(targets.Count);
+            int processed = 0;
+            int done = 0;
+            bool cancelled = false;
+            var failed = new System.Collections.Concurrent.ConcurrentBag<(SongItem Song, string Error)>();
 
-            for (int i = 0; i < targets.Count; i++)
+            try
             {
-                var song = targets[i];
-                ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = $"Buscando letras ({i + 1}/{targets.Count}): {song.Title}...";
-
-                if (!string.IsNullOrWhiteSpace(song.Title))
-                {
-                    var res = await LyricsService.FetchLyricsAsync(song.Title, song.Artist, song.Album, song.DurationSeconds);
-                    if (res.Success && !string.IsNullOrWhiteSpace(res.PlainLyrics))
+                await Parallel.ForEachAsync(
+                    targets,
+                    new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token },
+                    async (song, ct) =>
                     {
-                        song.Lyrics = res.PlainLyrics;
-                        song.SyncedLyrics = res.SyncedLyrics;
-                        try { song.SaveTags(); } catch { }
-                        found++;
-                    }
-                    else
-                    {
-                        notFound++;
-                    }
-                }
-                else
-                {
-                    notFound++;
-                }
+                        if (string.IsNullOrWhiteSpace(song.Title))
+                        {
+                            failed.Add((song, "Título vacío"));
+                            int curEmpty = Interlocked.Increment(ref processed);
+                            await Dispatcher.InvokeAsync(() => ProgOperations.Value = curEmpty);
+                            return;
+                        }
 
-                // Pequeño retardo de cortesía para no saturar la API
-                await Task.Delay(150);
+                        var res = await LyricsService.FetchLyricsAsync(song.Title, song.Artist, song.Album, song.DurationSeconds, ct);
+                        if (res.Success && !string.IsNullOrWhiteSpace(res.PlainLyrics))
+                        {
+                            bool saveOk = false;
+                            string? saveErr = null;
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                song.Lyrics = res.PlainLyrics;
+                                song.SyncedLyrics = res.SyncedLyrics;
+                                try
+                                {
+                                    song.SaveTags();
+                                    saveOk = true;
+                                }
+                                catch (Exception ex)
+                                {
+                                    saveErr = ex.Message;
+                                }
+                            });
+                            if (saveOk) Interlocked.Increment(ref done);
+                            else failed.Add((song, saveErr ?? "Error al guardar letra"));
+                        }
+                        else
+                        {
+                            failed.Add((song, string.IsNullOrWhiteSpace(res.Error) ? "No encontrada" : res.Error));
+                        }
+
+                        int cur = Interlocked.Increment(ref processed);
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            ProgOperations.Value = cur;
+                            TxtGlobalStatus.Text = $"Buscando letras ({cur}/{targets.Count}): {song.Title}...";
+                        });
+                    });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                EndBatch();
+                if (_currentSong != null) LoadSongIntoDetail(_currentSong);
+                _ = Task.Run(SaveLibraryCache);
             }
 
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
-
-            if (_currentSong != null) LoadSongIntoDetail(_currentSong);
-
-            MessageBox.Show($"Búsqueda masiva de letras finalizada.\n\n✓ {found} letras encontradas e incrustadas en los MP3." + (notFound > 0 ? $"\n— {notFound} canciones no se encontraron en la base de datos." : ""),
-                "Letras Completadas", MessageBoxButton.OK, MessageBoxImage.Information);
+            var failedList = failed.ToList();
+            if (ShowBatchSummaryAndAskRetry("Búsqueda Masiva de Letras", done, failedList, cancelled, targets.Count))
+            {
+                await RunBatchLyricsAsync(failedList.Select(x => x.Song).ToList());
+            }
         }
 
         #endregion
@@ -1775,13 +2266,33 @@ namespace MP3StudioPro
                 if (_playingSong == _currentSong) StopPlayback();
                 if (File.Exists(newPath))
                 {
-                    var overwrite = MessageBox.Show(
-                        $"Ya existe otro archivo en:\n{newPath}\n\n¿Deseas sobrescribirlo?",
-                        "Archivo Existente",
-                        MessageBoxButton.YesNo,
+                    var choice = MessageBox.Show(
+                        $"Ya existe otro archivo en:\n{newPath}\n\n• Sí: Sobrescribir el archivo existente\n• No: Renombrar con sufijo numérico\n• Cancelar: Saltar",
+                        "Colisión de Archivo",
+                        MessageBoxButton.YesNoCancel,
                         MessageBoxImage.Warning);
-                    if (overwrite != MessageBoxResult.Yes) return;
-                    File.Delete(newPath);
+                    if (choice == MessageBoxResult.Cancel) return;
+                    if (choice == MessageBoxResult.No)
+                    {
+                        string baseNameNoExt = Path.GetFileNameWithoutExtension(newName);
+                        string ext = Path.GetExtension(newName);
+                        int suffix = 2;
+                        do
+                        {
+                            newName = $"{baseNameNoExt} ({suffix}){ext}";
+                            newPath = Path.Combine(targetDir, newName);
+                            suffix++;
+                        } while (File.Exists(newPath));
+                    }
+                    else
+                    {
+                        File.Move(_currentSong.FilePath, newPath, overwrite: true);
+                        _currentSong.FilePath = newPath;
+                        _currentSong.FileName = newName;
+                        LoadSongIntoDetail(_currentSong);
+                        MessageBox.Show($"Archivo organizado correctamente en:\n{newPath}", "Organización Exitosa", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
                 }
                 File.Move(_currentSong.FilePath, newPath);
                 _currentSong.FilePath = newPath;
@@ -1957,6 +2468,71 @@ namespace MP3StudioPro
             }
         }
 
+        private CancellationToken BeginBatch(int total)
+        {
+            _isInternalFileOp = true;
+            _batchCts?.Cancel();
+            _batchCts?.Dispose();
+            _batchCts = new CancellationTokenSource();
+            ProgOperations.Visibility = Visibility.Visible;
+            ProgOperations.Maximum = Math.Max(1, total);
+            ProgOperations.Value = 0;
+            if (BtnCancelBatch != null)
+            {
+                BtnCancelBatch.IsEnabled = true;
+                BtnCancelBatch.Visibility = Visibility.Visible;
+            }
+            return _batchCts.Token;
+        }
+
+        private void EndBatch()
+        {
+            ProgOperations.Visibility = Visibility.Collapsed;
+            if (BtnCancelBatch != null)
+            {
+                BtnCancelBatch.Visibility = Visibility.Collapsed;
+                BtnCancelBatch.IsEnabled = true;
+            }
+            _batchCts?.Dispose();
+            _batchCts = null;
+            _isInternalFileOp = false;
+            UpdateGlobalStatus();
+        }
+
+        private void BtnCancelBatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (_batchCts != null && !_batchCts.IsCancellationRequested)
+            {
+                if (BtnCancelBatch != null) BtnCancelBatch.IsEnabled = false;
+                TxtGlobalStatus.Text = "Cancelando proceso en lote...";
+                _batchCts.Cancel();
+            }
+        }
+
+        private bool ShowBatchSummaryAndAskRetry(string title, int done, List<(SongItem Song, string Error)> failed, bool cancelled, int total)
+        {
+            int cancelledCount = cancelled ? Math.Max(0, total - done - failed.Count) : 0;
+            string msg = $"{title}\n\n" +
+                         $"✓ Completadas: {done}\n" +
+                         $"⚠ Fallidas: {failed.Count}\n" +
+                         (cancelled ? $"⏹ Canceladas/pendientes: {cancelledCount}\n" : "");
+
+            if (failed.Count > 0)
+            {
+                msg += "\nErrores (primeros 8):\n";
+                foreach (var (song, err) in failed.Take(8))
+                {
+                    msg += $"• {song.FileName}: {err}\n";
+                }
+                if (failed.Count > 8) msg += $"... y {failed.Count - 8} más.\n";
+                msg += "\n¿Quieres reintentar solo las fallidas?";
+                return MessageBox.Show(msg, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            }
+
+            MessageBox.Show(msg, title, MessageBoxButton.OK, cancelled ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            return false;
+        }
+
         private async void BtnBatchAnalyzeVolume_Click(object sender, RoutedEventArgs e)
         {
             var targets = _allSongs.Where(s => s.IsSelected).ToList();
@@ -1965,29 +2541,65 @@ namespace MP3StudioPro
                 MessageBox.Show("Selecciona las canciones que deseas analizar.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
+            await RunBatchAnalyzeVolumeAsync(targets);
+        }
 
-            ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = targets.Count;
-            ProgOperations.Value = 0;
+        private async Task RunBatchAnalyzeVolumeAsync(List<SongItem> targets)
+        {
+            var token = BeginBatch(targets.Count);
+            int degree = targets.Any(s => IsNetworkPath(s.FilePath)) ? 1 : 2;
+            int processed = 0;
+            int done = 0;
+            bool cancelled = false;
+            var failed = new System.Collections.Concurrent.ConcurrentBag<(SongItem Song, string Error)>();
 
-            for (int i = 0; i < targets.Count; i++)
+            try
             {
-                var song = targets[i];
-                ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = $"Analizando sonoridad ({i + 1}/{targets.Count}): {song.FileName}...";
-
-                var res = await VolumeService.AnalyzeVolumeAsync(song.FilePath);
-                if (res.Success)
-                {
-                    song.MeanVolumeDb = res.MeanVolumeDb;
-                    song.MaxVolumeDb = res.MaxVolumeDb;
-                    song.VolumeInfo = res.Summary;
-                }
+                await Parallel.ForEachAsync(
+                    targets,
+                    new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = token },
+                    async (song, ct) =>
+                    {
+                        var res = await VolumeService.AnalyzeVolumeAsync(song.FilePath, ct);
+                        int cur = Interlocked.Increment(ref processed);
+                        if (res.Success)
+                        {
+                            Interlocked.Increment(ref done);
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                song.MeanVolumeDb = res.MeanVolumeDb;
+                                song.MaxVolumeDb = res.MaxVolumeDb;
+                                song.VolumeInfo = res.Summary;
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Analizando sonoridad ({cur}/{targets.Count}): {song.FileName}...";
+                            });
+                        }
+                        else
+                        {
+                            failed.Add((song, res.Error ?? "Error desconocido"));
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Analizando sonoridad ({cur}/{targets.Count}): {song.FileName}...";
+                            });
+                        }
+                    });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                EndBatch();
+                if (_currentSong != null) LoadSongIntoDetail(_currentSong);
             }
 
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
-            if (_currentSong != null) LoadSongIntoDetail(_currentSong);
+            var failedList = failed.ToList();
+            if (ShowBatchSummaryAndAskRetry("Análisis de volumen finalizado", done, failedList, cancelled, targets.Count))
+            {
+                await RunBatchAnalyzeVolumeAsync(failedList.Select(x => x.Song).ToList());
+            }
         }
 
         private async void BtnBatchNormalize_Click(object sender, RoutedEventArgs e)
@@ -2006,39 +2618,65 @@ namespace MP3StudioPro
                 "Confirmar Normalización Masiva", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
-            // Liberar archivo en reproducción para evitar bloqueos
             StopPlayback();
+            await RunBatchNormalizeAsync(targets, targetDb, useLoudnorm);
+        }
 
-            ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = targets.Count;
-            ProgOperations.Value = 0;
-
+        private async Task RunBatchNormalizeAsync(List<SongItem> targets, double targetDb, bool useLoudnorm)
+        {
+            var token = BeginBatch(targets.Count);
+            int degree = targets.Any(s => IsNetworkPath(s.FilePath)) ? 1 : 2;
+            int processed = 0;
             int done = 0;
-            int errors = 0;
+            bool cancelled = false;
+            var failed = new System.Collections.Concurrent.ConcurrentBag<(SongItem Song, string Error)>();
 
-            for (int i = 0; i < targets.Count; i++)
+            try
             {
-                var song = targets[i];
-                ProgOperations.Value = i + 1;
-                TxtGlobalStatus.Text = $"Normalizando ({i + 1}/{targets.Count}): {song.FileName}...";
-
-                bool ok = await VolumeService.NormalizeVolumeDirectAsync(song.FilePath, targetDb, useLoudnorm);
-                if (ok)
-                {
-                    song.Status = "✓ Normalizado";
-                    done++;
-                }
-                else
-                {
-                    errors++;
-                }
+                await Parallel.ForEachAsync(
+                    targets,
+                    new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = token },
+                    async (song, ct) =>
+                    {
+                        bool ok = await VolumeService.NormalizeVolumeDirectAsync(song.FilePath, targetDb, useLoudnorm, ct);
+                        int cur = Interlocked.Increment(ref processed);
+                        if (ok)
+                        {
+                            Interlocked.Increment(ref done);
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                song.Status = "✓ Normalizado";
+                                song.RefreshFileStamp();
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Normalizando ({cur}/{targets.Count}): {song.FileName}...";
+                            });
+                        }
+                        else
+                        {
+                            failed.Add((song, "No se pudo normalizar el archivo"));
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Normalizando ({cur}/{targets.Count}): {song.FileName}...";
+                            });
+                        }
+                    });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                EndBatch();
+                _ = Task.Run(SaveLibraryCache);
             }
 
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
-
-            MessageBox.Show($"Normalización masiva finalizada.\n\n✓ {done} canciones normalizadas con éxito." + (errors > 0 ? $"\n⚠ {errors} archivos con error." : ""),
-                "Normalización Completada", MessageBoxButton.OK, MessageBoxImage.Information);
+            var failedList = failed.ToList();
+            if (ShowBatchSummaryAndAskRetry("Normalización Completada", done, failedList, cancelled, targets.Count))
+            {
+                await RunBatchNormalizeAsync(failedList.Select(x => x.Song).ToList(), targetDb, useLoudnorm);
+            }
         }
 
         private async void BtnBatchConvert192_Click(object sender, RoutedEventArgs e)
@@ -2065,79 +2703,101 @@ namespace MP3StudioPro
             };
             if (win.ShowDialog() != true) return;
 
-            string targetFmt = win.SelectedFormat;
-            int targetBitrate = win.SelectedBitrateKbps;
-            bool normalize = win.NormalizeDuringConvert;
-            bool replaceOriginal = win.ReplaceOriginal;
-
             StopPlayback();
+            await RunBatchConvertAsync(targets, win.SelectedFormat, win.SelectedBitrateKbps, win.NormalizeDuringConvert, targetLufs, win.ReplaceOriginal);
+        }
 
-            ProgOperations.Visibility = Visibility.Visible;
-            ProgOperations.Maximum = targets.Count;
-            ProgOperations.Value = 0;
-
+        private async Task RunBatchConvertAsync(List<SongItem> targets, string targetFmt, int targetBitrate, bool normalize, double targetLufs, bool replaceOriginal)
+        {
+            var token = BeginBatch(targets.Count);
+            int degree = targets.Any(s => IsNetworkPath(s.FilePath)) ? 1 : 2;
+            int processed = 0;
             int done = 0;
-            int errors = 0;
             long bytesDelta = 0;
+            bool cancelled = false;
+            var failed = new System.Collections.Concurrent.ConcurrentBag<(SongItem Song, string Error)>();
+            var newFilesToAdd = new System.Collections.Concurrent.ConcurrentBag<string>();
+            string fmtLabel = targetFmt == "flac" ? "FLAC" : $"{targetFmt.ToUpperInvariant()} {targetBitrate}k";
 
-            for (int i = 0; i < targets.Count; i++)
+            try
             {
-                var song = targets[i];
-                ProgOperations.Value = i + 1;
-                string fmtLabel = targetFmt == "flac" ? "FLAC" : $"{targetFmt.ToUpperInvariant()} {targetBitrate}k";
-                TxtGlobalStatus.Text = $"Recodificando a {fmtLabel} ({i + 1}/{targets.Count}): {song.FileName}";
-
-                long sizeBefore = 0;
-                try { sizeBefore = new FileInfo(song.FilePath).Length; } catch { }
-
-                var res = await VolumeService.ConvertAudioAsync(
-                    song.FilePath,
-                    targetFmt,
-                    targetBitrate,
-                    normalize,
-                    targetLufs,
-                    replaceOriginal);
-
-                if (res.Success)
-                {
-                    long sizeAfter = 0;
-                    try { sizeAfter = new FileInfo(res.OutputPath).Length; } catch { }
-                    bytesDelta += (sizeBefore - sizeAfter);
-
-                    if (replaceOriginal)
+                await Parallel.ForEachAsync(
+                    targets,
+                    new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = token },
+                    async (song, ct) =>
                     {
-                        song.FilePath = res.OutputPath;
-                        song.FileName = Path.GetFileName(res.OutputPath);
-                        song.Bitrate = res.ActualBitrateKbps;
-                        song.Status = targetFmt == "flac" ? "✓ FLAC" : $"✓ {targetFmt.ToUpperInvariant()} {res.ActualBitrateKbps}k";
-                    }
-                    else if (!string.Equals(res.OutputPath, song.FilePath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        await AddFilesOrDirectoriesAsync(new[] { res.OutputPath });
-                    }
-                    done++;
-                }
-                else
-                {
-                    errors++;
-                }
+                        long sizeBefore = 0;
+                        try { sizeBefore = new FileInfo(song.FilePath).Length; } catch { }
+
+                        var res = await VolumeService.ConvertAudioAsync(
+                            song.FilePath,
+                            targetFmt,
+                            targetBitrate,
+                            normalize,
+                            targetLufs,
+                            replaceOriginal,
+                            ct);
+
+                        int cur = Interlocked.Increment(ref processed);
+                        if (res.Success)
+                        {
+                            long sizeAfter = 0;
+                            try { sizeAfter = new FileInfo(res.OutputPath).Length; } catch { }
+                            Interlocked.Add(ref bytesDelta, sizeBefore - sizeAfter);
+                            Interlocked.Increment(ref done);
+
+                            if (!replaceOriginal && !string.Equals(res.OutputPath, song.FilePath, StringComparison.OrdinalIgnoreCase))
+                            {
+                                newFilesToAdd.Add(res.OutputPath);
+                            }
+
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                if (replaceOriginal)
+                                {
+                                    song.FilePath = res.OutputPath;
+                                    song.FileName = Path.GetFileName(res.OutputPath);
+                                    song.Bitrate = res.ActualBitrateKbps;
+                                    song.Status = targetFmt == "flac" ? "✓ FLAC" : $"✓ {targetFmt.ToUpperInvariant()} {res.ActualBitrateKbps}k";
+                                    song.RefreshFileStamp();
+                                }
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Recodificando a {fmtLabel} ({cur}/{targets.Count}): {song.FileName}";
+                            });
+                        }
+                        else
+                        {
+                            failed.Add((song, res.Error ?? "Error de conversión"));
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                ProgOperations.Value = cur;
+                                TxtGlobalStatus.Text = $"Recodificando a {fmtLabel} ({cur}/{targets.Count}): {song.FileName}";
+                            });
+                        }
+                    });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                EndBatch();
             }
 
-            ProgOperations.Visibility = Visibility.Collapsed;
-            UpdateGlobalStatus();
+            if (!newFilesToAdd.IsEmpty)
+            {
+                await AddFilesOrDirectoriesAsync(newFilesToAdd.ToArray());
+            }
             _ = Task.Run(SaveLibraryCache);
 
             double mbDelta = bytesDelta / (1024.0 * 1024.0);
-            string spaceLine = mbDelta >= 0
-                ? $"💾 Espacio liberado: {mbDelta:F1} MB."
-                : $"💾 Diferencia de tamaño: +{Math.Abs(mbDelta):F1} MB.";
-
-            MessageBox.Show(
-                $"Recodificación a {targetFmt.ToUpperInvariant()} finalizada.\n\n" +
-                $"✓ {done} canciones convertidas con éxito.\n" +
-                spaceLine +
-                (errors > 0 ? $"\n⚠ {errors} archivos con error." : ""),
-                "Conversión Completada", MessageBoxButton.OK, MessageBoxImage.Information);
+            string spaceLine = mbDelta >= 0 ? $"Espacio liberado: {mbDelta:F1} MB" : $"Diferencia de tamaño: +{Math.Abs(mbDelta):F1} MB";
+            var failedList = failed.ToList();
+            if (ShowBatchSummaryAndAskRetry($"Conversión a {targetFmt.ToUpperInvariant()} ({spaceLine})", done, failedList, cancelled, targets.Count))
+            {
+                await RunBatchConvertAsync(failedList.Select(x => x.Song).ToList(), targetFmt, targetBitrate, normalize, targetLufs, replaceOriginal);
+            }
         }
 
         private double GetTargetVolumeFromCombo()
@@ -2509,7 +3169,7 @@ namespace MP3StudioPro
                         {
                             foldersToCheck.Add(dir);
                         }
-                        File.Delete(song.FilePath);
+                        LogService.SendToRecycleBin(song.FilePath);
                         deletedFiles++;
                     }
                 }

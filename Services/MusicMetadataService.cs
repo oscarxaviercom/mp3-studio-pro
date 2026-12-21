@@ -54,6 +54,9 @@ namespace MP3StudioPro.Services
             Timeout = TimeSpan.FromSeconds(15)
         };
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, MusicMatchResult> _sessionLookupCache =
+            new(StringComparer.OrdinalIgnoreCase);
+
         static MusicMetadataService()
         {
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
@@ -326,20 +329,36 @@ namespace MP3StudioPro.Services
             return null;
         }
 
-        public static async Task<MusicMatchResult> LookupAlbumAndCoverAsync(string title, string? artist = null)
+        public static async Task<MusicMatchResult> LookupAlbumAndCoverAsync(
+            string title,
+            string? artist = null,
+            System.Threading.CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(title))
             {
                 return new MusicMatchResult { Success = false, Error = "El título está vacío." };
             }
 
-            var candidates = await SearchCandidatesAsync(title, artist, limit: 10);
-            if (candidates.Count > 0)
+            string cacheKey = $"{CleanQuery(artist ?? "").ToLowerInvariant()}|{CleanQuery(title).ToLowerInvariant()}";
+            if (_sessionLookupCache.TryGetValue(cacheKey, out var cached))
             {
-                return await CandidateToMatchResultAsync(candidates[0]);
+                return cached;
             }
 
-            return new MusicMatchResult { Success = false, Error = "No se encontraron álbumes ni carátulas coincidentes." };
+            cancellationToken.ThrowIfCancellationRequested();
+            var candidates = await SearchCandidatesAsync(title, artist, limit: 10);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (candidates.Count > 0)
+            {
+                var found = await CandidateToMatchResultAsync(candidates[0]);
+                _sessionLookupCache[cacheKey] = found;
+                return found;
+            }
+
+            var notFound = new MusicMatchResult { Success = false, Error = "No se encontraron álbumes ni carátulas coincidentes." };
+            _sessionLookupCache[cacheKey] = notFound;
+            return notFound;
         }
 
         private static string CleanQuery(string raw)

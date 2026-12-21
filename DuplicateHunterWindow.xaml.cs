@@ -46,25 +46,35 @@ namespace MP3StudioPro
                               .ThenByDescending(s => s.HasLyrics)
                               .ToList();
 
+                // No auto-marcar si las duraciones difieren > 2 s o si alguna parece directo/remix/versión distinta
+                int minDur = sorted.Min(s => s.DurationSeconds);
+                int maxDur = sorted.Max(s => s.DurationSeconds);
+                bool durationDiffers = (minDur > 0 && maxDur > 0 && (maxDur - minDur) > 2);
+                bool hasVersionVariant = sorted.Any(s => HasVersionKeyword(s.Title) || HasVersionKeyword(s.FileName));
+                bool isPossibleOnly = durationDiffers || hasVersionVariant;
+
                 var groupVm = new DuplicateGroupViewModel
                 {
                     GroupTitle = !string.IsNullOrWhiteSpace(sorted[0].Title) ? sorted[0].Title : sorted[0].FileName,
                     GroupArtist = !string.IsNullOrWhiteSpace(sorted[0].Artist) ? sorted[0].Artist : "Artista desconocido",
-                    CountText = $"{sorted.Count} versiones"
+                    CountText = isPossibleOnly
+                        ? $"{sorted.Count} versiones · posible duplicado"
+                        : $"{sorted.Count} versiones"
                 };
 
                 for (int i = 0; i < sorted.Count; i++)
                 {
                     var song = sorted[i];
                     bool isBest = (i == 0);
+                    bool autoMark = !isBest && !isPossibleOnly;
                     var itemVm = new DuplicateItemViewModel(this)
                     {
                         Song = song,
                         IsBestQuality = isBest,
-                        IsMarkedForDeletion = !isBest // Auto-marcar para eliminar las copias inferiores
+                        IsMarkedForDeletion = autoMark
                     };
 
-                    if (!isBest)
+                    if (autoMark)
                     {
                         totalRedundant++;
                         totalBytesSaved += GetFileSizeBytes(song.FilePath);
@@ -81,6 +91,16 @@ namespace MP3StudioPro
             double mbSaved = totalBytesSaved / (1024.0 * 1024.0);
             TxtSummary.Text = $"Se han localizado {_groups.Count} grupos de canciones repetidas con {totalRedundant} versiones redundantes ({mbSaved:F1} MB).";
             UpdateSelectionCount();
+        }
+
+        private static readonly Regex VersionKeywordRegex = new(
+            @"\b(live|en\s+vivo|directo|remix|mix|acoustic|ac[uú]stic[oa]|demo|instrumental|karaoke|radio\s+edit|extended|vip|club|version|versi[oó]n|cover)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static bool HasVersionKeyword(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            return VersionKeywordRegex.IsMatch(text);
         }
 
         private static string ComputeNormalizedKey(SongItem song)
@@ -138,9 +158,10 @@ namespace MP3StudioPro
         {
             foreach (var g in _groups)
             {
+                bool isPossibleOnly = g.CountText.Contains("posible duplicado", StringComparison.OrdinalIgnoreCase);
                 foreach (var item in g.Items)
                 {
-                    item.IsMarkedForDeletion = !item.IsBestQuality;
+                    item.IsMarkedForDeletion = !isPossibleOnly && !item.IsBestQuality;
                 }
             }
             UpdateSelectionCount();
@@ -157,7 +178,7 @@ namespace MP3StudioPro
             }
 
             var confirm = MessageBox.Show(
-                $"¿Deseas eliminar permanentemente del disco los {toDelete.Count} archivos duplicados seleccionados?\n\n" +
+                $"¿Deseas enviar a la papelera de reciclaje los {toDelete.Count} archivos duplicados seleccionados?\n\n" +
                 "✓ Se conservarán intactas las mejores versiones de cada canción en tu colección.\n" +
                 "✓ Si la carpeta de un artista queda vacía tras el borrado, se limpiará automáticamente.",
                 "Confirmar Eliminación de Duplicados",
@@ -175,7 +196,7 @@ namespace MP3StudioPro
                 {
                     if (File.Exists(item.Song.FilePath))
                     {
-                        File.Delete(item.Song.FilePath);
+                        MP3StudioPro.Services.LogService.SendToRecycleBin(item.Song.FilePath);
                         DeletedSongs.Add(item.Song);
                         deletedCount++;
 

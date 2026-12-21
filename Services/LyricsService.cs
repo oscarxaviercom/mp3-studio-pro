@@ -23,12 +23,20 @@ namespace MP3StudioPro.Services
             Timeout = TimeSpan.FromSeconds(15)
         };
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, LyricsResult> _sessionCache =
+            new(StringComparer.OrdinalIgnoreCase);
+
         static LyricsService()
         {
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MP3StudioPro/1.0 (https://github.com/antigravity/mp3studiopro)");
         }
 
-        public static async Task<LyricsResult> FetchLyricsAsync(string title, string artist, string? album = null, int durationSeconds = 0)
+        public static async Task<LyricsResult> FetchLyricsAsync(
+            string title,
+            string artist,
+            string? album = null,
+            int durationSeconds = 0,
+            System.Threading.CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(title))
             {
@@ -37,6 +45,11 @@ namespace MP3StudioPro.Services
 
             string cleanTitle = CleanQuery(title);
             string cleanArtist = CleanQuery(artist);
+            string cacheKey = $"{cleanArtist.ToLowerInvariant()}|{cleanTitle.ToLowerInvariant()}";
+            if (_sessionCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
 
             // 1. Intento exacto: /api/get con title y artist
             try
@@ -51,14 +64,19 @@ namespace MP3StudioPro.Services
                     url += $"&duration={durationSeconds}";
                 }
 
-                using var resp = await _httpClient.GetAsync(url);
+                using var resp = await _httpClient.GetAsync(url, cancellationToken);
                 if (resp.IsSuccessStatusCode)
                 {
-                    string json = await resp.Content.ReadAsStringAsync();
+                    string json = await resp.Content.ReadAsStringAsync(cancellationToken);
                     var res = ParseLyricsJson(json);
-                    if (res != null && res.Success) return res;
+                    if (res != null && res.Success)
+                    {
+                        _sessionCache[cacheKey] = res;
+                        return res;
+                    }
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch { }
 
             // 2. Intento relajado: /api/get solo con track_name y artist_name sin duración ni álbum
@@ -67,14 +85,19 @@ namespace MP3StudioPro.Services
                 try
                 {
                     string url = $"https://lrclib.net/api/get?track_name={Uri.EscapeDataString(cleanTitle)}&artist_name={Uri.EscapeDataString(cleanArtist)}";
-                    using var resp = await _httpClient.GetAsync(url);
+                    using var resp = await _httpClient.GetAsync(url, cancellationToken);
                     if (resp.IsSuccessStatusCode)
                     {
-                        string json = await resp.Content.ReadAsStringAsync();
+                        string json = await resp.Content.ReadAsStringAsync(cancellationToken);
                         var res = ParseLyricsJson(json);
-                        if (res != null && res.Success) return res;
+                        if (res != null && res.Success)
+                        {
+                            _sessionCache[cacheKey] = res;
+                            return res;
+                        }
                     }
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                 catch { }
             }
 
@@ -84,10 +107,10 @@ namespace MP3StudioPro.Services
                 string query = string.IsNullOrWhiteSpace(cleanArtist) ? cleanTitle : $"{cleanArtist} {cleanTitle}";
                 string searchUrl = $"https://lrclib.net/api/search?q={Uri.EscapeDataString(query)}";
 
-                using var resp = await _httpClient.GetAsync(searchUrl);
+                using var resp = await _httpClient.GetAsync(searchUrl, cancellationToken);
                 if (resp.IsSuccessStatusCode)
                 {
-                    string json = await resp.Content.ReadAsStringAsync();
+                    string json = await resp.Content.ReadAsStringAsync(cancellationToken);
                     using var doc = JsonDocument.Parse(json);
                     if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
                     {
@@ -100,7 +123,7 @@ namespace MP3StudioPro.Services
 
                             if (!string.IsNullOrWhiteSpace(plain) || !string.IsNullOrWhiteSpace(synced))
                             {
-                                return new LyricsResult
+                                var found = new LyricsResult
                                 {
                                     Success = true,
                                     PlainLyrics = !string.IsNullOrWhiteSpace(plain) ? plain : StripLrcTimecodes(synced),
@@ -109,17 +132,22 @@ namespace MP3StudioPro.Services
                                     ArtistName = arName,
                                     Source = "LRCLIB (Búsqueda)"
                                 };
+                                _sessionCache[cacheKey] = found;
+                                return found;
                             }
                         }
                     }
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex)
             {
                 return new LyricsResult { Success = false, Error = ex.Message };
             }
 
-            return new LyricsResult { Success = false, Error = "No se encontraron letras disponibles." };
+            var notFound = new LyricsResult { Success = false, Error = "No se encontraron letras disponibles." };
+            _sessionCache[cacheKey] = notFound;
+            return notFound;
         }
 
         private static LyricsResult? ParseLyricsJson(string json)

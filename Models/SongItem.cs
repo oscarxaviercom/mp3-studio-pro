@@ -33,6 +33,9 @@ namespace MP3StudioPro.Models
         private string _lyrics = string.Empty;
         private string _syncedLyrics = string.Empty;
         private bool _hasLyrics = false;
+        private bool _lyricsLoaded = true;
+        private long _fileSize = 0;
+        private DateTime _lastWriteTimeUtc = DateTime.MinValue;
         private BitmapImage? _coverImage;
         private byte[]? _coverBytes;
         private bool _hasCover = false;
@@ -40,6 +43,7 @@ namespace MP3StudioPro.Models
         private double _meanVolumeDb = double.NaN;
         private double _maxVolumeDb = double.NaN;
         private string _status = "Listo";
+        private string? _searchText;
         private bool _isPlaying = false;
         private bool _isDirty = false;
 
@@ -62,10 +66,24 @@ namespace MP3StudioPro.Models
             set { if (_filePath != value) { _filePath = value; OnPropertyChanged(); } }
         }
 
+        public string SearchText
+        {
+            get
+            {
+                if (_searchText == null)
+                {
+                    _searchText = $"{_title}\0{_artist}\0{_album}\0{_fileName}".ToLowerInvariant();
+                }
+                return _searchText;
+            }
+        }
+
+        private void InvalidateSearchText() => _searchText = null;
+
         public string FileName
         {
             get => _fileName;
-            set { if (_fileName != value) { _fileName = value; OnPropertyChanged(); } }
+            set { if (_fileName != value) { _fileName = value; InvalidateSearchText(); OnPropertyChanged(); } }
         }
 
         public string NewFileName
@@ -77,19 +95,19 @@ namespace MP3StudioPro.Models
         public string Title
         {
             get => _title;
-            set { if (_title != value) { _title = value; _isDirty = true; OnPropertyChanged(); } }
+            set { if (_title != value) { _title = value; _isDirty = true; InvalidateSearchText(); OnPropertyChanged(); } }
         }
 
         public string Artist
         {
             get => _artist;
-            set { if (_artist != value) { _artist = value; _isDirty = true; OnPropertyChanged(); } }
+            set { if (_artist != value) { _artist = value; _isDirty = true; InvalidateSearchText(); OnPropertyChanged(); } }
         }
 
         public string Album
         {
             get => _album;
-            set { if (_album != value) { _album = value; _isDirty = true; OnPropertyChanged(); } }
+            set { if (_album != value) { _album = value; _isDirty = true; InvalidateSearchText(); OnPropertyChanged(); } }
         }
 
         public uint Year
@@ -145,14 +163,33 @@ namespace MP3StudioPro.Models
             get => _lyrics;
             set
             {
-                if (_lyrics != value)
+                if (_lyrics != value || !_lyricsLoaded)
                 {
-                    _lyrics = value;
+                    _lyrics = value ?? string.Empty;
+                    _lyricsLoaded = true;
                     HasLyrics = !string.IsNullOrWhiteSpace(_lyrics);
                     _isDirty = true;
                     OnPropertyChanged();
                 }
             }
+        }
+
+        public bool LyricsLoaded
+        {
+            get => _lyricsLoaded;
+            set { if (_lyricsLoaded != value) { _lyricsLoaded = value; OnPropertyChanged(); } }
+        }
+
+        public long FileSize
+        {
+            get => _fileSize;
+            set { if (_fileSize != value) { _fileSize = value; OnPropertyChanged(); } }
+        }
+
+        public DateTime LastWriteTimeUtc
+        {
+            get => _lastWriteTimeUtc;
+            set { if (_lastWriteTimeUtc != value) { _lastWriteTimeUtc = value; OnPropertyChanged(); } }
         }
 
         public string SyncedLyrics
@@ -297,6 +334,56 @@ namespace MP3StudioPro.Models
             set { if (_isDirty != value) { _isDirty = value; OnPropertyChanged(); } }
         }
 
+        public static byte[]? CreateThumbnailJpegBytes(byte[] rawBytes, int targetSize = 96)
+        {
+            if (rawBytes == null || rawBytes.Length == 0) return null;
+            try
+            {
+                var bmp = CreateFrozenBitmap(rawBytes, targetSize);
+                if (bmp == null) return null;
+                var encoder = new JpegBitmapEncoder { QualityLevel = 82 };
+                encoder.Frames.Add(BitmapFrame.Create(bmp));
+                using var outMs = new MemoryStream();
+                encoder.Save(outMs);
+                return outMs.ToArray();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public void EnsureLyricsLoaded()
+        {
+            if (_lyricsLoaded || !_hasLyrics || string.IsNullOrWhiteSpace(FilePath) || !File.Exists(FilePath))
+            {
+                _lyricsLoaded = true;
+                return;
+            }
+            try
+            {
+                using var file = TagLib.File.Create(FilePath);
+                _lyrics = file.Tag?.Lyrics ?? string.Empty;
+                _hasLyrics = !string.IsNullOrWhiteSpace(_lyrics);
+                _lyricsLoaded = true;
+            }
+            catch { }
+        }
+
+        public void RefreshFileStamp()
+        {
+            try
+            {
+                var fi = new FileInfo(FilePath);
+                if (fi.Exists)
+                {
+                    _fileSize = fi.Length;
+                    _lastWriteTimeUtc = fi.LastWriteTimeUtc;
+                }
+            }
+            catch { }
+        }
+
         public static SongItem FromFile(string path)
         {
             var item = new SongItem
@@ -304,6 +391,7 @@ namespace MP3StudioPro.Models
                 FilePath = path,
                 FileName = Path.GetFileName(path)
             };
+            item.RefreshFileStamp();
 
             try
             {
@@ -320,6 +408,7 @@ namespace MP3StudioPro.Models
                 item._comment = tag.Comment ?? string.Empty;
                 item._lyrics = tag.Lyrics ?? string.Empty;
                 item._hasLyrics = !string.IsNullOrWhiteSpace(item._lyrics);
+                item._lyricsLoaded = true;
 
                 if (file.Properties != null)
                 {
@@ -328,11 +417,15 @@ namespace MP3StudioPro.Models
                     item._bitrate = file.Properties.AudioBitrate;
                 }
 
-                // Carátula embebida
+                // Carátula embebida: guardar solo miniatura en memoria (evita retener CoverBytes completos para toda la biblioteca)
                 if (tag.Pictures != null && tag.Pictures.Length > 0)
                 {
-                    var pic = tag.Pictures[0];
-                    item.CoverBytes = pic.Data.Data;
+                    var raw = tag.Pictures[0].Data.Data;
+                    if (raw != null && raw.Length > 0)
+                    {
+                        item._hasCover = true;
+                        item._coverImage = CreateFrozenBitmap(raw, 96);
+                    }
                 }
 
                 // Si título está vacío, sugerir a partir del nombre de archivo
@@ -369,7 +462,11 @@ namespace MP3StudioPro.Models
                     ? new[] { Genre.Trim() }
                     : Array.Empty<string>();
                 tag.Comment = Comment?.Trim();
-                tag.Lyrics = Lyrics?.Trim();
+                // Solo sobrescribir la letra si realmente fue cargada/editada, para no borrar letras aún no leídas desde disco
+                if (_lyricsLoaded)
+                {
+                    tag.Lyrics = Lyrics?.Trim();
+                }
 
                 if (CoverBytes != null && CoverBytes.Length > 0)
                 {
@@ -401,11 +498,13 @@ namespace MP3StudioPro.Models
                 }
 
                 file.Save();
+                RefreshFileStamp();
                 IsDirty = false;
                 Status = "✓ Guardado";
             }
             catch (Exception ex)
             {
+                MP3StudioPro.Services.LogService.LogError("SongItem.SaveTags", ex, FilePath);
                 Status = $"Error al guardar: {ex.Message}";
                 throw;
             }
@@ -583,6 +682,8 @@ namespace MP3StudioPro.Models
             {
                 FilePath = FilePath,
                 FileName = FileName,
+                FileSize = FileSize,
+                LastWriteTimeUtc = LastWriteTimeUtc == DateTime.MinValue ? null : LastWriteTimeUtc,
                 Title = Title,
                 Artist = Artist,
                 Album = Album,
@@ -594,7 +695,7 @@ namespace MP3StudioPro.Models
                 Duration = Duration,
                 DurationSeconds = _durationSeconds,
                 Bitrate = Bitrate,
-                Lyrics = Lyrics,
+                Lyrics = string.Empty, // No almacenar letras completas en library_cache.json
                 HasLyrics = HasLyrics,
                 HasCover = HasCover,
                 VolumeInfo = VolumeInfo,
@@ -605,10 +706,14 @@ namespace MP3StudioPro.Models
 
         public static SongItem FromCacheDto(CachedSongDto dto)
         {
+            bool hasLegacyLyrics = !string.IsNullOrWhiteSpace(dto.Lyrics);
+            bool hasLyrics = dto.HasLyrics || hasLegacyLyrics;
             return new SongItem
             {
                 FilePath = dto.FilePath,
                 FileName = !string.IsNullOrEmpty(dto.FileName) ? dto.FileName : Path.GetFileName(dto.FilePath),
+                _fileSize = dto.FileSize,
+                _lastWriteTimeUtc = dto.LastWriteTimeUtc ?? DateTime.MinValue,
                 _title = dto.Title ?? string.Empty,
                 _artist = dto.Artist ?? string.Empty,
                 _album = dto.Album ?? string.Empty,
@@ -620,8 +725,9 @@ namespace MP3StudioPro.Models
                 _duration = !string.IsNullOrEmpty(dto.Duration) ? dto.Duration : "00:00",
                 _durationSeconds = dto.DurationSeconds,
                 _bitrate = dto.Bitrate,
-                _lyrics = dto.Lyrics ?? string.Empty,
-                _hasLyrics = dto.HasLyrics || !string.IsNullOrWhiteSpace(dto.Lyrics),
+                _lyrics = hasLegacyLyrics ? dto.Lyrics : string.Empty,
+                _hasLyrics = hasLyrics,
+                _lyricsLoaded = hasLegacyLyrics || !hasLyrics,
                 _hasCover = dto.HasCover,
                 _volumeInfo = !string.IsNullOrEmpty(dto.VolumeInfo) ? dto.VolumeInfo : "No analizado",
                 _meanVolumeDb = dto.MeanVolumeDb ?? double.NaN,
@@ -636,6 +742,8 @@ namespace MP3StudioPro.Models
     {
         public string FilePath { get; set; } = string.Empty;
         public string FileName { get; set; } = string.Empty;
+        public long FileSize { get; set; }
+        public DateTime? LastWriteTimeUtc { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Artist { get; set; } = string.Empty;
         public string Album { get; set; } = string.Empty;
@@ -657,6 +765,7 @@ namespace MP3StudioPro.Models
 
     public class LibraryCache
     {
+        public int SchemaVersion { get; set; } = 2;
         public string BaseMusicDirectory { get; set; } = string.Empty;
         public System.Collections.Generic.List<string> LoadedFolders { get; set; } = new();
         public System.Collections.Generic.List<CachedSongDto> Songs { get; set; } = new();

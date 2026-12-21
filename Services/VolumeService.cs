@@ -62,7 +62,9 @@ namespace MP3StudioPro.Services
             return null;
         }
 
-        public static async Task<VolumeAnalysisResult> AnalyzeVolumeAsync(string filePath)
+        public static async Task<VolumeAnalysisResult> AnalyzeVolumeAsync(
+            string filePath,
+            System.Threading.CancellationToken cancellationToken = default)
         {
             string? ffmpeg = FindFfmpeg();
             if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg))
@@ -75,7 +77,8 @@ namespace MP3StudioPro.Services
                 var res = await ProcessHelper.RunAsync(
                     ffmpeg,
                     new[] { "-i", filePath, "-af", "volumedetect", "-vn", "-sn", "-dn", "-f", "null", "NUL" },
-                    timeoutMs: 30_000);
+                    timeoutMs: 30_000,
+                    cancellationToken: cancellationToken);
 
                 if (res.TimedOut)
                     return new VolumeAnalysisResult { Success = false, Error = "Tiempo de espera agotado al analizar el volumen." };
@@ -162,7 +165,79 @@ namespace MP3StudioPro.Services
             return args;
         }
 
-        public static async Task<bool> NormalizeVolumeDirectAsync(string filePath, double targetMeanDb, bool useLoudnorm)
+        private static string GetTempPathBesideTarget(string targetPath, string prefix, string ext)
+        {
+            string? dir = Path.GetDirectoryName(targetPath);
+            string fileName = $".{prefix}_{Guid.NewGuid():N}{ext}";
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+            {
+                return Path.Combine(dir, fileName);
+            }
+            return Path.Combine(Path.GetTempPath(), fileName);
+        }
+
+        private static bool VerifyEncodedAudioFile(string origPath, string candidatePath, string ext, out int actualBitrate, out string? error)
+        {
+            actualBitrate = 0;
+            error = null;
+            try
+            {
+                if (!File.Exists(candidatePath) || new FileInfo(candidatePath).Length <= 1000)
+                {
+                    error = "Archivo generado vacío o demasiado pequeño.";
+                    return false;
+                }
+
+                double origDur = 0;
+                try
+                {
+                    using var orig = TagLib.File.Create(origPath);
+                    origDur = orig.Properties?.Duration.TotalSeconds ?? 0;
+                }
+                catch { }
+
+                if (ext is not ".wav" and not ".aac")
+                {
+                    using var cand = TagLib.File.Create(candidatePath);
+                    double newDur = cand.Properties?.Duration.TotalSeconds ?? 0;
+                    actualBitrate = cand.Properties?.AudioBitrate ?? 0;
+                    if (origDur > 5.0 && Math.Abs(newDur - origDur) > Math.Max(3.0, origDur * 0.05))
+                    {
+                        error = $"Duración sospechosa ({newDur:F1}s vs {origDur:F1}s original).";
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = $"Verificación TagLib fallida: {ex.Message}";
+                return false;
+            }
+        }
+
+        private static async Task<bool> AtomicReplaceAsync(string tempPath, string destPath)
+        {
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, destPath, overwrite: true);
+                    return true;
+                }
+                catch
+                {
+                    await Task.Delay(250);
+                }
+            }
+            return false;
+        }
+
+        public static async Task<bool> NormalizeVolumeDirectAsync(
+            string filePath,
+            double targetMeanDb,
+            bool useLoudnorm,
+            System.Threading.CancellationToken cancellationToken = default)
         {
             string? ffmpeg = FindFfmpeg();
             if (string.IsNullOrEmpty(ffmpeg) || !System.IO.File.Exists(ffmpeg)) return false;
@@ -170,7 +245,7 @@ namespace MP3StudioPro.Services
             string ext = NormalizeExtension(Path.GetExtension(filePath));
             return await Task.Run(async () =>
             {
-                string tempOut = Path.Combine(Path.GetTempPath(), $"norm_{Guid.NewGuid():N}{ext}");
+                string tempOut = GetTempPathBesideTarget(filePath, "norm", ext);
 
                 try
                 {
@@ -217,7 +292,8 @@ namespace MP3StudioPro.Services
                     var res = await ProcessHelper.RunAsync(
                         ffmpeg,
                         ffArgs.ToArray(),
-                        timeoutMs: 180_000);
+                        timeoutMs: 180_000,
+                        cancellationToken: cancellationToken);
 
                     if (!res.TimedOut && res.ExitCode == 0 && System.IO.File.Exists(tempOut) && new FileInfo(tempOut).Length > 1000)
                     {
@@ -233,33 +309,30 @@ namespace MP3StudioPro.Services
                                     normFile.Save();
                                 }
                             }
-                            catch { }
-                        }
-
-                        // Reemplazar archivo original de forma segura con reintentos para evitar bloqueos transitorios
-                        bool replaced = false;
-                        for (int attempt = 0; attempt < 10; attempt++)
-                        {
-                            try
+                            catch (Exception tagEx)
                             {
-                                System.IO.File.Copy(tempOut, filePath, true);
-                                replaced = true;
-                                break;
-                            }
-                            catch
-                            {
-                                await Task.Delay(250);
+                                LogService.LogError("VolumeService.Normalize.CopyTags", tagEx, filePath);
+                                return false;
                             }
                         }
 
-                        if (replaced)
+                        if (!VerifyEncodedAudioFile(filePath, tempOut, ext, out _, out string? verifyErr))
                         {
-                            try { System.IO.File.Delete(tempOut); } catch { }
+                            LogService.LogInfo("VolumeService.Normalize", $"Verificación fallida en {filePath}: {verifyErr}");
+                            return false;
+                        }
+
+                        if (await AtomicReplaceAsync(tempOut, filePath))
+                        {
                             return true;
                         }
                     }
                 }
-                catch { }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                catch (Exception ex)
+                {
+                    LogService.LogError("VolumeService.Normalize", ex, filePath);
+                }
                 finally
                 {
                     try { if (System.IO.File.Exists(tempOut)) System.IO.File.Delete(tempOut); } catch { }
@@ -275,7 +348,8 @@ namespace MP3StudioPro.Services
             int targetBitrateKbps = 192,
             bool normalize = false,
             double targetLufs = -14.0,
-            bool replaceOriginal = true)
+            bool replaceOriginal = true,
+            System.Threading.CancellationToken cancellationToken = default)
         {
             string? ffmpeg = FindFfmpeg();
             if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg))
@@ -294,7 +368,7 @@ namespace MP3StudioPro.Services
 
             return await Task.Run(async () =>
             {
-                string tempOut = Path.Combine(Path.GetTempPath(), $"reenc_{Guid.NewGuid():N}{targetExt}");
+                string tempOut = GetTempPathBesideTarget(desiredOutputPath, "reenc", targetExt);
                 try
                 {
                     var ffArgs = new List<string> { "-y", "-i", filePath, "-vn" };
@@ -306,7 +380,7 @@ namespace MP3StudioPro.Services
                     ffArgs.AddRange(BuildCodecArguments(targetExt, targetBitrateKbps));
                     ffArgs.Add(tempOut);
 
-                    var res = await ProcessHelper.RunAsync(ffmpeg, ffArgs.ToArray(), timeoutMs: 240_000);
+                    var res = await ProcessHelper.RunAsync(ffmpeg, ffArgs.ToArray(), timeoutMs: 240_000, cancellationToken: cancellationToken);
                     if (res.TimedOut || res.ExitCode != 0 || !File.Exists(tempOut) || new FileInfo(tempOut).Length <= 1000)
                     {
                         return new ConvertAudioResult(false, filePath, 0, "Error de FFmpeg al recodificar.");
@@ -329,36 +403,35 @@ namespace MP3StudioPro.Services
                                 actualBitrate = newFile.Properties.AudioBitrate;
                             }
                         }
-                        catch { }
+                        catch (Exception tagEx)
+                        {
+                            LogService.LogError("VolumeService.Convert.CopyTags", tagEx, filePath);
+                            return new ConvertAudioResult(false, filePath, 0, $"Error copiando etiquetas: {tagEx.Message}");
+                        }
                     }
 
-                    bool copied = false;
-                    for (int attempt = 0; attempt < 10; attempt++)
+                    if (!VerifyEncodedAudioFile(filePath, tempOut, targetExt, out int verifiedBitrate, out string? verifyErr))
                     {
-                        try
-                        {
-                            File.Copy(tempOut, desiredOutputPath, true);
-                            copied = true;
-                            break;
-                        }
-                        catch
-                        {
-                            await Task.Delay(250);
-                        }
+                        LogService.LogInfo("VolumeService.Convert", $"Verificación fallida en {filePath}: {verifyErr}");
+                        return new ConvertAudioResult(false, filePath, 0, verifyErr ?? "Archivo resultante inválido.");
                     }
+                    if (verifiedBitrate > 0) actualBitrate = verifiedBitrate;
 
-                    if (!copied)
-                        return new ConvertAudioResult(false, filePath, 0, "No se pudo escribir el archivo de destino.");
+                    if (!await AtomicReplaceAsync(tempOut, desiredOutputPath))
+                        return new ConvertAudioResult(false, filePath, 0, "No se pudo reemplazar el archivo de destino.");
 
                     if (replaceOriginal && !string.Equals(desiredOutputPath, filePath, StringComparison.OrdinalIgnoreCase))
                     {
-                        try { File.Delete(filePath); } catch { }
+                        try { LogService.SendToRecycleBin(filePath); }
+                        catch (Exception delEx) { LogService.LogError("VolumeService.Convert.DeleteOld", delEx, filePath); }
                     }
 
                     return new ConvertAudioResult(true, desiredOutputPath, actualBitrate);
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
+                    LogService.LogError("VolumeService.Convert", ex, filePath);
                     return new ConvertAudioResult(false, filePath, 0, ex.Message);
                 }
                 finally

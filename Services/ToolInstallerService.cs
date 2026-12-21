@@ -21,6 +21,7 @@ namespace MP3StudioPro.Services
         }
 
         private const string YtDlpUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+        private const string YtDlpSumsUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
         private static readonly string[] FfmpegZipUrls =
         {
             "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
@@ -38,10 +39,48 @@ namespace MP3StudioPro.Services
             progress?.Report(("Conectando con GitHub para descargar yt-dlp...", 0));
             await DownloadFileWithProgressAsync(YtDlpUrl, tempPath, "Descargando yt-dlp.exe", progress, cancellationToken);
 
+            // Verificar integridad SHA-256 publicada por yt-dlp antes de instalar
+            progress?.Report(("Verificando integridad SHA-256 de yt-dlp...", 95));
+            await VerifyYtDlpSha256Async(tempPath, cancellationToken);
+
             File.Move(tempPath, destPath, overwrite: true);
             DownloadService.ResetCache();
             progress?.Report(("yt-dlp instalado correctamente.", 100));
             return destPath;
+        }
+
+        private static async Task VerifyYtDlpSha256Async(string filePath, CancellationToken cancellationToken)
+        {
+            string sumsText = await _httpClient.GetStringAsync(YtDlpSumsUrl, cancellationToken);
+            string? expectedHash = null;
+            foreach (var rawLine in sumsText.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.EndsWith("yt-dlp.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 2 && parts[0].Length == 64)
+                    {
+                        expectedHash = parts[0];
+                        break;
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(expectedHash))
+                throw new InvalidDataException("No se encontró el hash SHA-256 para yt-dlp.exe en SHA2-256SUMS.");
+
+            await using var stream = File.OpenRead(filePath);
+            byte[] actualBytes = await System.Security.Cryptography.SHA256.HashDataAsync(stream, cancellationToken);
+            string actualHash = Convert.ToHexString(actualBytes);
+
+            if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(filePath); } catch { }
+                LogService.LogInfo("ToolInstaller", $"SHA-256 inválido para yt-dlp.exe (esperado {expectedHash}, obtenido {actualHash})");
+                throw new InvalidDataException("La verificación SHA-256 de yt-dlp.exe ha fallado. No se ha instalado el archivo.");
+            }
+            LogService.LogInfo("ToolInstaller", "SHA-256 de yt-dlp.exe verificado correctamente.");
         }
 
         public static async Task<string> InstallFfmpegAsync(
@@ -91,7 +130,21 @@ namespace MP3StudioPro.Services
 
                     string tempExe = destPath + ".part";
                     entry.ExtractToFile(tempExe, overwrite: true);
+
+                    // Verificar cabecera PE ("MZ") y tamaño mínimo razonable
+                    var fi = new FileInfo(tempExe);
+                    byte[] magic = new byte[2];
+                    using (var fs = File.OpenRead(tempExe))
+                    {
+                        if (fs.Read(magic, 0, 2) < 2 || magic[0] != (byte)'M' || magic[1] != (byte)'Z' || fi.Length < 10_000_000)
+                        {
+                            try { File.Delete(tempExe); } catch { }
+                            throw new InvalidDataException("El binario ffmpeg.exe extraído no es un ejecutable Windows válido.");
+                        }
+                    }
+
                     File.Move(tempExe, destPath, overwrite: true);
+                    LogService.LogInfo("ToolInstaller", $"ffmpeg.exe verificado e instalado ({fi.Length} bytes).");
                 }, cancellationToken);
 
                 VolumeService.ResetCache();

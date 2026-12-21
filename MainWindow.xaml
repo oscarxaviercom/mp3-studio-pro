@@ -129,7 +129,7 @@
 
                 <!-- Icono de la Aplicación -->
                 <Border Grid.Column="0" Background="Transparent" Margin="0,0,14,0" VerticalAlignment="Center">
-                    <Image Source="app_icon.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image Source="app_icon.ico" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
                 <!-- Título y Descripción -->
@@ -281,6 +281,9 @@
                     <!-- DataGrid de Canciones Modernizado -->
                     <DataGrid x:Name="GridSongs" Grid.Row="1" AutoGenerateColumns="False" 
                               CanUserAddRows="False" SelectionMode="Single"
+                              EnableRowVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling"
                               SelectionChanged="GridSongs_SelectionChanged"
                               MouseDoubleClick="GridSongs_MouseDoubleClick"
                               PreviewKeyDown="GridSongs_PreviewKeyDown"
@@ -331,7 +334,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Width="34" Height="34" CornerRadius="6" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" HorizontalAlignment="Center">
-                                            <Image Source="{Binding CoverImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <Image Source="{Binding CoverImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="LowQuality"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -657,7 +660,10 @@
                     <TextBlock x:Name="TxtGlobalStatus" Text="0 canciones listadas" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
-                <ProgressBar x:Name="ProgOperations" Grid.Column="1" Width="180" Height="6" Visibility="Collapsed" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <ProgressBar x:Name="ProgOperations" Width="180" Height="6" Visibility="Collapsed" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnCancelBatch" Content="✕ Cancelar" Style="{StaticResource SecondaryBtn}" Height="24" Padding="8,0" FontSize="11" Margin="8,0,0,0" Visibility="Collapsed" Click="BtnCancelBatch_Click" ToolTip="Cancelar proceso en lote en curso"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

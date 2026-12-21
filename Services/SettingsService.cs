@@ -14,6 +14,7 @@ namespace MP3StudioPro.Services
         public int DefaultVolumeTargetIndex { get; set; } = 0;  // 0 = -14 dB, 1 = -11 dB, 2 = -18 dB
         public bool UseLoudnormByDefault { get; set; } = true;
         public bool AutoCheckUpdates { get; set; } = true;
+        public bool EnableFileWatcher { get; set; } = true;
         public string? CustomFfmpegPath { get; set; }
         public string? CustomYtDlpPath { get; set; }
 

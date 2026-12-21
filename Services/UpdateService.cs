@@ -22,6 +22,7 @@ namespace MP3StudioPro.Services
         public string HtmlUrl { get; set; } = "https://github.com/oscarxaviercom/mp3-studio-pro/releases";
         public string? AssetDownloadUrl { get; set; }
         public string? AssetFileName { get; set; }
+        public string? AssetSha256 { get; set; }
         public string Message { get; set; } = string.Empty;
     }
 
@@ -110,6 +111,12 @@ namespace MP3StudioPro.Services
                             {
                                 zipUrl = dlUrl;
                                 zipName = name;
+                                if (asset.TryGetProperty("digest", out var digProp))
+                                {
+                                    string dig = digProp.GetString() ?? "";
+                                    if (dig.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                                        result.AssetSha256 = dig.Substring(7).Trim();
+                                }
                             }
                             else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exeUrl == null)
                             {
@@ -188,7 +195,28 @@ namespace MP3StudioPro.Services
 
             if (downloadPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
+                if (!string.IsNullOrWhiteSpace(update.AssetSha256))
+                {
+                    progress?.Report(("Verificando integridad SHA-256...", 95));
+                    await using var hashStream = File.OpenRead(downloadPath);
+                    byte[] hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(hashStream, cancellationToken);
+                    string actualHash = Convert.ToHexString(hashBytes);
+                    if (!string.Equals(actualHash, update.AssetSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LogService.LogInfo("UpdateService", $"SHA-256 inválido (esperado {update.AssetSha256}, obtenido {actualHash})");
+                        throw new InvalidDataException("La verificación SHA-256 de la actualización ha fallado. No se ha instalado nada.");
+                    }
+                }
+
                 progress?.Report(("Extrayendo archivos de actualización...", 96));
+                using (var checkZip = ZipFile.OpenRead(downloadPath))
+                {
+                    bool hasAppBinary = checkZip.Entries.Any(e =>
+                        e.Name.Equals("MP3StudioPro.exe", StringComparison.OrdinalIgnoreCase) ||
+                        e.Name.Equals("MP3StudioPro.dll", StringComparison.OrdinalIgnoreCase));
+                    if (!hasAppBinary)
+                        throw new InvalidDataException("El ZIP de actualización no contiene MP3StudioPro.exe ni MP3StudioPro.dll.");
+                }
                 ZipFile.ExtractToDirectory(downloadPath, sourceDir, overwriteFiles: true);
 
                 // Si el zip contiene una única subcarpeta raíz, usarla como origen
