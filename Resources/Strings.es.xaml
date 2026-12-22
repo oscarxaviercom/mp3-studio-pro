@@ -140,6 +140,7 @@
     <sys:String x:Key="Str_SettingsSecPrefs">🎛️ Preferencias Generales</sys:String>
     <sys:String x:Key="Str_LblLanguage">Idioma de la interfaz:</sys:String>
     <sys:String x:Key="Str_LblRegion">Región de búsqueda (Apple Music):</sys:String>
+    <sys:String x:Key="Str_LblDefaultFormat">Formato por defecto:</sys:String>
     <sys:String x:Key="Str_LblDefaultBitrate">Bitrate por defecto al convertir:</sys:String>
     <sys:String x:Key="Str_LblDefaultVol">Nivel objetivo de normalización:</sys:String>
     <sys:String x:Key="Str_SettingsSecTools">🛠️ Herramientas Externas (FFmpeg y yt-dlp)</sys:String>

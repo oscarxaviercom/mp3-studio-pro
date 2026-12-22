@@ -107,7 +107,12 @@ namespace MP3StudioPro.Services
             return ("", "");
         }
 
-        public static async Task<DownloadResult> DownloadAudioAsync(string url, string outputFolder, Action<string, double>? progressCallback = null)
+        public static async Task<DownloadResult> DownloadAudioAsync(
+            string url,
+            string outputFolder,
+            Action<string, double>? progressCallback = null,
+            string? format = null,
+            int? bitrateKbps = null)
         {
             string? ytdlp = FindYtDlp();
             if (string.IsNullOrEmpty(ytdlp) || !File.Exists(ytdlp))
@@ -116,6 +121,11 @@ namespace MP3StudioPro.Services
             }
 
             string? ffmpeg = VolumeService.FindFfmpeg();
+
+            string targetFmt = (format ?? SettingsService.Current.DefaultConvertFormat ?? "mp3").Trim().TrimStart('.').ToLowerInvariant();
+            if (targetFmt is not ("mp3" or "opus" or "m4a" or "aac" or "flac")) targetFmt = "mp3";
+            int targetBr = bitrateKbps ?? SettingsService.Current.DefaultConvertBitrate;
+            if (targetBr <= 0) targetBr = 192;
 
             if (!Directory.Exists(outputFolder))
             {
@@ -141,9 +151,9 @@ namespace MP3StudioPro.Services
                     };
                     psi.ArgumentList.Add("-x");
                     psi.ArgumentList.Add("--audio-format");
-                    psi.ArgumentList.Add("mp3");
+                    psi.ArgumentList.Add(targetFmt);
                     psi.ArgumentList.Add("--audio-quality");
-                    psi.ArgumentList.Add("192K");
+                    psi.ArgumentList.Add(targetFmt == "flac" ? "0" : $"{targetBr}K");
                     if (!string.IsNullOrEmpty(ffmpeg) && File.Exists(ffmpeg))
                     {
                         string? ffDir = Path.GetDirectoryName(ffmpeg);
@@ -201,7 +211,7 @@ namespace MP3StudioPro.Services
                         if (string.IsNullOrEmpty(downloadedPath) || !File.Exists(downloadedPath))
                         {
                             var di = new DirectoryInfo(outputFolder);
-                            var recent = di.GetFiles("*.mp3")
+                            var recent = di.GetFiles($"*.{targetFmt}")
                                 .OrderByDescending(f => f.LastWriteTime)
                                 .FirstOrDefault();
 

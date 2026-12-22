@@ -3043,6 +3043,12 @@ namespace MP3StudioPro
 
             if (result == true)
             {
+                if (!string.IsNullOrWhiteSpace(dlgReplace.ReplacedFilePath) &&
+                    !string.Equals(dlgReplace.ReplacedFilePath, song.FilePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    song.FilePath = dlgReplace.ReplacedFilePath;
+                    song.FileName = Path.GetFileName(dlgReplace.ReplacedFilePath);
+                }
                 // Recargar metadatos del archivo actualizado en la UI
                 await song.ReloadFromDiskAsync();
                 if (_currentSong == song) LoadSongIntoDetail(song);
@@ -3400,8 +3406,8 @@ namespace MP3StudioPro
                         {
                             foreach (var f in Directory.EnumerateFiles(artistFolder, "*.*", SearchOption.AllDirectories))
                             {
-                                string ext = Path.GetExtension(f).ToLowerInvariant();
-                                if (ext is ".mp3" or ".m4a" or ".flac" or ".wav")
+                                string ext = Path.GetExtension(f);
+                                if (SupportedAudioExtensions.Contains(ext))
                                 {
                                     string fn = NormalizeForComparison(Path.GetFileNameWithoutExtension(f));
                                     if (!string.IsNullOrEmpty(normTitle) && (fn.Contains(normTitle) || normTitle.Contains(fn)))
@@ -3416,8 +3422,9 @@ namespace MP3StudioPro
                     // Búsqueda general en la carpeta base si el título es representativo
                     if (!string.IsNullOrEmpty(normTitle) && normTitle.Length >= 4)
                     {
-                        foreach (var f in Directory.EnumerateFiles(_baseMusicDirectory, "*.mp3", SearchOption.AllDirectories))
+                        foreach (var f in Directory.EnumerateFiles(_baseMusicDirectory, "*.*", AudioEnumOptions))
                         {
+                            if (!SupportedAudioExtensions.Contains(Path.GetExtension(f))) continue;
                             string fn = NormalizeForComparison(Path.GetFileNameWithoutExtension(f));
                             if (fn.Contains(normTitle) && (!string.IsNullOrEmpty(normArtist) ? fn.Contains(normArtist) : true))
                             {

@@ -56,11 +56,13 @@ namespace MP3StudioPro
         private readonly MediaPlayer _previewPlayer = new();
         private bool _isPreviewPlaying = false;
         private string? _previewTempFile;
+        public string ReplacedFilePath { get; private set; } = string.Empty;
 
         public ReplaceAudioWindow(string filePath, string title, string artist)
         {
             InitializeComponent();
             _originalFilePath = filePath;
+            ReplacedFilePath  = filePath;
             _originalTitle    = title;
             _originalArtist   = artist;
 
@@ -307,6 +309,9 @@ namespace MP3StudioPro
 
                 TxtProgress.Text = $"Descargando: {selected.Title}…";
 
+                string targetFmt = (SettingsService.Current.DefaultConvertFormat ?? "mp3").Trim().TrimStart('.').ToLowerInvariant();
+                if (targetFmt is not ("mp3" or "opus" or "m4a" or "aac" or "flac")) targetFmt = "mp3";
+
                 var dlResult = await DownloadService.DownloadAudioAsync(
                     selected.Url,
                     tempFolder,
@@ -317,7 +322,9 @@ namespace MP3StudioPro
                             if (!string.IsNullOrWhiteSpace(line))
                                 TxtProgress.Text = line.Length > 80 ? line[..80] + "…" : line;
                         });
-                    });
+                    },
+                    format: targetFmt,
+                    bitrateKbps: bitrateKbps);
 
                 if (!dlResult.Success)
                 {
@@ -331,42 +338,57 @@ namespace MP3StudioPro
 
                 string downloadedMp3 = dlResult.DownloadedFilePath;
 
-                if (bitrateKbps < 320)
+                if (targetFmt != "flac" && bitrateKbps < 320)
                 {
-                    bool reencoded = await VolumeService.ConvertBitrateAsync(downloadedMp3, bitrateKbps);
-                    if (!reencoded)
+                    var conv = await VolumeService.ConvertAudioAsync(
+                        downloadedMp3,
+                        targetFmt,
+                        bitrateKbps,
+                        normalize: false,
+                        replaceOriginal: true);
+                    if (conv.Success && File.Exists(conv.OutputPath))
                     {
-                        // No es fatal – seguimos con lo que yt-dlp entregó
+                        downloadedMp3 = conv.OutputPath;
                     }
                 }
 
                 // 3. Copiar todas las etiquetas originales al archivo nuevo
                 TxtProgress.Text = "Copiando metadatos originales…";
                 bool tagsCopied = false;
-                try
+                if (targetFmt != "aac")
                 {
-                    using var origFile = TagLib.File.Create(_originalFilePath);
-                    using var newFile  = TagLib.File.Create(downloadedMp3);
-                    origFile.Tag.CopyTo(newFile.Tag, overwrite: true);
-                    if (!string.IsNullOrWhiteSpace(origFile.Tag.Lyrics))
-                        newFile.Tag.Lyrics = origFile.Tag.Lyrics;
-                    newFile.Save();
-                    tagsCopied = true;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"No se pudieron copiar las etiquetas: {ex.Message}\n\nEl archivo se sustituirá sin metadatos originales.",
-                        "Aviso de etiquetas", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    try
+                    {
+                        using var origFile = TagLib.File.Create(_originalFilePath);
+                        using var newFile  = TagLib.File.Create(downloadedMp3);
+                        origFile.Tag.CopyTo(newFile.Tag, overwrite: true);
+                        if (!string.IsNullOrWhiteSpace(origFile.Tag.Lyrics))
+                            newFile.Tag.Lyrics = origFile.Tag.Lyrics;
+                        newFile.Save();
+                        tagsCopied = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        LogService.LogError("ReplaceAudio.CopyTags", ex, _originalFilePath);
+                        MessageBox.Show($"No se pudieron copiar las etiquetas: {ex.Message}\n\nEl archivo se sustituirá sin metadatos originales.",
+                            "Aviso de etiquetas", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
                 }
 
-                // 4. Sustituir archivo original en disco
+                // 4. Sustituir archivo original en disco (si cambia extensión, guarda con la nueva y envía el antiguo a papelera)
                 TxtProgress.Text = "Sustituyendo archivo en disco…";
+                string origDir = Path.GetDirectoryName(_originalFilePath) ?? "";
+                string origBase = Path.GetFileNameWithoutExtension(_originalFilePath);
+                string newExt = Path.GetExtension(downloadedMp3);
+                if (string.IsNullOrWhiteSpace(newExt)) newExt = $".{targetFmt}";
+                string finalDestPath = Path.Combine(origDir, origBase + newExt);
+
                 bool replaced = false;
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
                     try
                     {
-                        File.Copy(downloadedMp3, _originalFilePath, overwrite: true);
+                        File.Copy(downloadedMp3, finalDestPath, overwrite: true);
                         replaced = true;
                         break;
                     }
@@ -375,6 +397,13 @@ namespace MP3StudioPro
                         await Task.Delay(300);
                     }
                 }
+
+                if (replaced && !string.Equals(finalDestPath, _originalFilePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { LogService.SendToRecycleBin(_originalFilePath); }
+                    catch (Exception delEx) { LogService.LogError("ReplaceAudio.DeleteOld", delEx, _originalFilePath); }
+                }
+                if (replaced) ReplacedFilePath = finalDestPath;
 
                 // 5. Limpiar temporal
                 try { Directory.Delete(tempFolder, recursive: true); } catch { }

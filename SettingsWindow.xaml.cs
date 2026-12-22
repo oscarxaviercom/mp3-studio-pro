@@ -34,11 +34,20 @@ namespace MP3StudioPro
 
             SelectComboByTag(CmbLanguage, s.Language);
             SelectComboByTag(CmbRegion, s.AppleMusicRegion);
+            SelectComboByTag(CmbDefaultFormat, s.DefaultConvertFormat);
             SelectComboByTag(CmbDefaultBitrate, s.DefaultConvertBitrate.ToString());
+            CmbDefaultBitrate.IsEnabled = !string.Equals(s.DefaultConvertFormat, "flac", StringComparison.OrdinalIgnoreCase);
             CmbDefaultVolume.SelectedIndex = Math.Clamp(s.DefaultVolumeTargetIndex, 0, 2);
 
             TxtCurrentVersion.Text = $"Versión instalada: v{UpdateService.GetCurrentVersion().ToString(3)}";
             RefreshToolsStatus();
+        }
+
+        private void CmbDefaultFormat_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CmbDefaultBitrate == null) return;
+            string fmt = (CmbDefaultFormat.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "mp3";
+            CmbDefaultBitrate.IsEnabled = !string.Equals(fmt, "flac", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void SelectComboByTag(ComboBox combo, string tag)
@@ -292,6 +301,9 @@ namespace MP3StudioPro
 
             if (CmbRegion.SelectedItem is ComboBoxItem regItem && regItem.Tag != null)
                 s.AppleMusicRegion = regItem.Tag.ToString() ?? "both";
+
+            if (CmbDefaultFormat.SelectedItem is ComboBoxItem fmtItem && fmtItem.Tag != null)
+                s.DefaultConvertFormat = fmtItem.Tag.ToString() ?? "mp3";
 
             if (CmbDefaultBitrate.SelectedItem is ComboBoxItem brItem && int.TryParse(brItem.Tag?.ToString(), out int br))
                 s.DefaultConvertBitrate = br;

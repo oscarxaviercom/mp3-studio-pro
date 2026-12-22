@@ -22,7 +22,18 @@ namespace MP3StudioPro
             TxtSubtitle.Text = LocalizationService.Format("Str_ConvSubtitleFmt", selectedCount);
             ChkNormalize.Content = $"{LocalizationService.Get("Str_ConvNormalizeChk")} ({targetLufs:F1} LUFS)";
 
-            CmbFormat.SelectedIndex = 0; // MP3 por defecto
+            string defaultFmt = (SettingsService.Current.DefaultConvertFormat ?? "mp3").Trim().TrimStart('.').ToLowerInvariant();
+            int fmtIdx = 0;
+            for (int i = 0; i < CmbFormat.Items.Count; i++)
+            {
+                if (CmbFormat.Items[i] is ComboBoxItem item &&
+                    string.Equals(item.Tag?.ToString(), defaultFmt, StringComparison.OrdinalIgnoreCase))
+                {
+                    fmtIdx = i;
+                    break;
+                }
+            }
+            CmbFormat.SelectedIndex = fmtIdx;
             UpdateBitrateOptions();
         }
 

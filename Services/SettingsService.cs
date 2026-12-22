@@ -10,6 +10,7 @@ namespace MP3StudioPro.Services
         public string MusicLibraryPath { get; set; } = GetDefaultMusicPath();
         public bool AutoLoadLibraryOnStart { get; set; } = true;
         public string AppleMusicRegion { get; set; } = "both"; // "both", "es", "us"
+        public string DefaultConvertFormat { get; set; } = "mp3"; // "mp3", "opus", "m4a", "aac", "flac"
         public int DefaultConvertBitrate { get; set; } = 192;
         public int DefaultVolumeTargetIndex { get; set; } = 0;  // 0 = -14 dB, 1 = -11 dB, 2 = -18 dB
         public bool UseLoudnormByDefault { get; set; } = true;
