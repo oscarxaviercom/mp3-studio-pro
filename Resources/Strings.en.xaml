@@ -3,12 +3,12 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- MainWindow Header & Toolbar -->
-    <sys:String x:Key="Str_AppSubtitle">Professional MP3 library manager: official album matching, HD covers, synced lyrics, duplicate finder and normalization</sys:String>
+    <sys:String x:Key="Str_AppSubtitle">Professional audio library manager: official album matching, HD covers, synced lyrics, duplicate finder and normalization</sys:String>
     <sys:String x:Key="Str_BtnSettings">⚙️ Settings</sys:String>
     <sys:String x:Key="Str_BtnHelp">📖 Guide &amp; Help</sys:String>
 
-    <sys:String x:Key="Str_BtnAddFiles">➕ Add MP3</sys:String>
-    <sys:String x:Key="Str_TipAddFiles">Add individual MP3 files to the library</sys:String>
+    <sys:String x:Key="Str_BtnAddFiles">➕ Add Audio</sys:String>
+    <sys:String x:Key="Str_TipAddFiles">Add individual audio files to the library (.mp3, .opus, .m4a, .aac, .flac, .wav)</sys:String>
     <sys:String x:Key="Str_BtnAddFolder">📁 Add Folder</sys:String>
     <sys:String x:Key="Str_TipAddFolder">Add all songs from a folder and its subfolders</sys:String>
     <sys:String x:Key="Str_BtnRefresh">🔄 Refresh</sys:String>
@@ -23,7 +23,7 @@
     <sys:String x:Key="Str_BtnBatchLyrics">🎵 Find Lyrics</sys:String>
     <sys:String x:Key="Str_TipBatchLyrics">Search and embed synced or plain lyrics for all selected songs</sys:String>
     <sys:String x:Key="Str_BtnSaveAll">💾 Save Changes</sys:String>
-    <sys:String x:Key="Str_TipSaveAll">Save all edited metadata directly into the MP3 files</sys:String>
+    <sys:String x:Key="Str_TipSaveAll">Save all edited metadata directly into the audio files</sys:String>
 
     <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analyze Volume</sys:String>
     <sys:String x:Key="Str_TipAnalyzeVol">Analyze loudness in dB and LUFS for selected songs</sys:String>
@@ -111,7 +111,7 @@
 
     <sys:String x:Key="Str_BtnSearchLyricsSingle">🔍 Search LRCLIB</sys:String>
     <sys:String x:Key="Str_BtnExportLrc">💾 Export .LRC</sys:String>
-    <sys:String x:Key="Str_BtnSaveLyrics">💾 Save Lyrics to MP3 File</sys:String>
+    <sys:String x:Key="Str_BtnSaveLyrics">💾 Save Lyrics to Audio File</sys:String>
 
     <sys:String x:Key="Str_LblRenamePattern">Rename Pattern (Variables):</sys:String>
     <sys:String x:Key="Str_BtnApplyRenameSingle">✏️ Apply Rename to File</sys:String>
@@ -126,7 +126,7 @@
     <sys:String x:Key="Str_TipPlayPause">Play / Pause</sys:String>
     <sys:String x:Key="Str_TipStop">Stop playback</sys:String>
     <sys:String x:Key="Str_EmptyTitle">Your library is empty</sys:String>
-    <sys:String x:Key="Str_EmptySub">Drag &amp; drop MP3 files or folders here, or click the button below to load your music.</sys:String>
+    <sys:String x:Key="Str_EmptySub">Drag &amp; drop audio files or folders here, or click the button below to load your music.</sys:String>
     <sys:String x:Key="Str_SyncingLibrary">Syncing library with disk...</sys:String>
 
     <!-- SettingsWindow -->

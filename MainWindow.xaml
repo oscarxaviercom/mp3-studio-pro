@@ -188,17 +188,15 @@
                 <Border Grid.Column="2" Background="{StaticResource BrushSubtleBg}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="4,3">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.15*"/>
-                            <ColumnDefinition Width="0.82*"/>
-                            <ColumnDefinition Width="0.92*"/>
-                            <ColumnDefinition Width="1.12*"/>
-                            <ColumnDefinition Width="0.99*"/>
+                            <ColumnDefinition Width="1.30*"/>
+                            <ColumnDefinition Width="1.00*"/>
+                            <ColumnDefinition Width="1.10*"/>
+                            <ColumnDefinition Width="1.25*"/>
                         </Grid.ColumnDefinitions>
                         <Button Grid.Column="0" Content="{DynamicResource Str_BtnBatchAlbum}" Style="{StaticResource PrimaryBtn}" Height="32" Padding="2,0" Click="BtnBatchIdentifyAlbum_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchAlbum}"/>
                         <Button Grid.Column="1" Content="{DynamicResource Str_BtnAutoTags}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnAutoTags_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipAutoTags}"/>
                         <Button Grid.Column="2" Content="{DynamicResource Str_BtnBatchLyrics}" Style="{StaticResource PurpleBtn}" Height="32" Padding="2,0" Click="BtnBatchLyrics_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipBatchLyrics}"/>
-                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnRenameFiles}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" Margin="0,0,3,0" ToolTip="{DynamicResource Str_TipRenameFiles}"/>
-                        <Button Grid.Column="4" Content="{DynamicResource Str_BtnSaveAll}" Style="{StaticResource ActionBtn}" Height="32" Padding="2,0" Click="BtnSaveAll_Click" ToolTip="{DynamicResource Str_TipSaveAll}"/>
+                        <Button Grid.Column="3" Content="{DynamicResource Str_BtnRenameFiles}" Style="{StaticResource SecondaryBtn}" Height="32" Padding="2,0" Click="BtnBatchRename_Click" ToolTip="{DynamicResource Str_TipRenameFiles}"/>
                     </Grid>
                 </Border>
 

@@ -3,12 +3,12 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- MainWindow Header & Toolbar -->
-    <sys:String x:Key="Str_AppSubtitle">Gestionnaire professionnel de bibliothèque MP3 : identification d'albums, pochettes HD, paroles synchronisées, doublons et normalisation</sys:String>
+    <sys:String x:Key="Str_AppSubtitle">Gestionnaire professionnel de bibliothèque audio : identification d'albums, pochettes HD, paroles synchronisées, doublons et normalisation</sys:String>
     <sys:String x:Key="Str_BtnSettings">⚙️ Paramètres</sys:String>
     <sys:String x:Key="Str_BtnHelp">📖 Guide &amp; Aide</sys:String>
 
-    <sys:String x:Key="Str_BtnAddFiles">➕ Ajouter MP3</sys:String>
-    <sys:String x:Key="Str_TipAddFiles">Ajouter des fichiers MP3 individuels à la bibliothèque</sys:String>
+    <sys:String x:Key="Str_BtnAddFiles">➕ Ajouter Audio</sys:String>
+    <sys:String x:Key="Str_TipAddFiles">Ajouter des fichiers audio individuels à la bibliothèque (.mp3, .opus, .m4a, .aac, .flac, .wav)</sys:String>
     <sys:String x:Key="Str_BtnAddFolder">📁 Ajouter Dossier</sys:String>
     <sys:String x:Key="Str_TipAddFolder">Ajouter toutes les chansons d'un dossier et ses sous-dossiers</sys:String>
     <sys:String x:Key="Str_BtnRefresh">🔄 Actualiser</sys:String>
@@ -23,7 +23,7 @@
     <sys:String x:Key="Str_BtnBatchLyrics">🎵 Paroles</sys:String>
     <sys:String x:Key="Str_TipBatchLyrics">Rechercher et intégrer les paroles synchronisées ou texte pour la sélection</sys:String>
     <sys:String x:Key="Str_BtnSaveAll">💾 Enregistrer</sys:String>
-    <sys:String x:Key="Str_TipSaveAll">Enregistrer toutes les métadonnées modifiées directement dans les fichiers MP3</sys:String>
+    <sys:String x:Key="Str_TipSaveAll">Enregistrer toutes les métadonnées modifiées directement dans les fichiers audio</sys:String>
 
     <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analyser Volume</sys:String>
     <sys:String x:Key="Str_TipAnalyzeVol">Analyser le volume sonore en dB et LUFS pour la sélection</sys:String>
@@ -111,7 +111,7 @@
 
     <sys:String x:Key="Str_BtnSearchLyricsSingle">🔍 Chercher sur LRCLIB</sys:String>
     <sys:String x:Key="Str_BtnExportLrc">💾 Exporter .LRC</sys:String>
-    <sys:String x:Key="Str_BtnSaveLyrics">💾 Enregistrer les paroles dans le MP3</sys:String>
+    <sys:String x:Key="Str_BtnSaveLyrics">💾 Enregistrer les paroles dans le fichier</sys:String>
 
     <sys:String x:Key="Str_LblRenamePattern">Modèle de renommage :</sys:String>
     <sys:String x:Key="Str_BtnApplyRenameSingle">✏️ Appliquer le renommage</sys:String>
@@ -126,7 +126,7 @@
     <sys:String x:Key="Str_TipPlayPause">Lecture / Pause</sys:String>
     <sys:String x:Key="Str_TipStop">Arrêter la lecture</sys:String>
     <sys:String x:Key="Str_EmptyTitle">Votre bibliothèque est vide</sys:String>
-    <sys:String x:Key="Str_EmptySub">Glissez-déposez des fichiers ou dossiers MP3 ici, ou cliquez ci-dessous.</sys:String>
+    <sys:String x:Key="Str_EmptySub">Glissez-déposez des fichiers ou dossiers audio ici, ou cliquez ci-dessous.</sys:String>
     <sys:String x:Key="Str_SyncingLibrary">Synchronisation de la bibliothèque avec le disque...</sys:String>
 
     <!-- SettingsWindow -->

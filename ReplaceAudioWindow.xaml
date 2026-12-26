@@ -158,22 +158,47 @@
             </Grid>
         </Border>
 
-        <!-- Opciones de formato y previa -->
-        <Grid Grid.Row="3" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Calidad de descarga:" FontSize="12" Foreground="#374151"
-                           VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbQuality" Width="120" Height="30" FontSize="12"
-                          SelectedIndex="1">
-                    <ComboBoxItem Content="128 kbps"/>
-                    <ComboBoxItem Content="192 kbps"/>
-                    <ComboBoxItem Content="256 kbps"/>
-                    <ComboBoxItem Content="320 kbps"/>
-                </ComboBox>
-            </StackPanel>
-            <Button x:Name="BtnPreviewAudio" Content="▶ Escuchar previa" Style="{StaticResource SecondaryBtn}"
-                    HorizontalAlignment="Right" Height="34" Padding="14,6" Click="BtnPreviewAudio_Click" IsEnabled="False"/>
-        </Grid>
+        <!-- Opciones de formato, calidad recomendada y previa -->
+        <StackPanel Grid.Row="3" Margin="0,0,0,10">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Formato:" FontSize="12" Foreground="#374151"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="CmbFormat" Width="118" Height="30" FontSize="12"
+                              SelectionChanged="CmbFormat_SelectionChanged" Margin="0,0,12,0">
+                        <ComboBoxItem Content="MP3 (.mp3)" Tag="mp3"/>
+                        <ComboBoxItem Content="Opus (.opus)" Tag="opus"/>
+                        <ComboBoxItem Content="AAC (.m4a)" Tag="m4a"/>
+                        <ComboBoxItem Content="AAC (.aac)" Tag="aac"/>
+                        <ComboBoxItem Content="FLAC (.flac)" Tag="flac"/>
+                    </ComboBox>
+                    <TextBlock Text="Bitrate:" FontSize="12" Foreground="#374151"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="CmbQuality" Width="118" Height="30" FontSize="12"
+                              SelectionChanged="CmbQuality_SelectionChanged"/>
+                </StackPanel>
+                <Button x:Name="BtnPreviewAudio" Content="▶ Escuchar previa" Style="{StaticResource SecondaryBtn}"
+                        HorizontalAlignment="Right" Height="34" Padding="14,6" Click="BtnPreviewAudio_Click" IsEnabled="False"/>
+            </Grid>
+
+            <!-- Panel de equivalencia y recomendación según el mejor stream real del vídeo -->
+            <Border x:Name="BorderQualityAdvice" Background="#EEF2FF" BorderBrush="#C7D2FE" BorderThickness="1"
+                    CornerRadius="6" Padding="10,7" Margin="0,8,0,0" Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock x:Name="TxtSourceQuality" FontSize="11" FontWeight="SemiBold" Foreground="#312E81" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TxtQualityWarning" FontSize="11" Foreground="#B45309" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <Button x:Name="BtnUseRecommended" Grid.Column="1" Content="Usar recomendada"
+                            Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11"
+                            Margin="10,0,0,0" VerticalAlignment="Center" Click="BtnUseRecommended_Click" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+        </StackPanel>
 
         <!-- Aviso -->
         <Border Grid.Row="4" Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1"

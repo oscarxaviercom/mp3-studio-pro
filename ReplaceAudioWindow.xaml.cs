@@ -53,10 +53,43 @@ namespace MP3StudioPro
         private readonly string _originalTitle;
         private readonly string _originalArtist;
         private CancellationTokenSource? _cts;
+        private CancellationTokenSource? _probeCts;
         private readonly MediaPlayer _previewPlayer = new();
         private bool _isPreviewPlaying = false;
         private string? _previewTempFile;
+        private bool _isInitializingSelectors = false;
         public string ReplacedFilePath { get; private set; } = string.Empty;
+
+        private sealed record StreamQualityInfo(string Codec, string Ext, int BitrateKbps)
+        {
+            public string RecommendedFormat =>
+                Codec.Contains("opus", StringComparison.OrdinalIgnoreCase) || Ext.Equals("opus", StringComparison.OrdinalIgnoreCase) || Ext.Equals("webm", StringComparison.OrdinalIgnoreCase)
+                    ? "opus"
+                    : "m4a";
+
+            public int RecommendedBitrateFor(string fmt)
+            {
+                bool srcIsOpus = RecommendedFormat == "opus";
+                double equiv = fmt switch
+                {
+                    "opus" => srcIsOpus ? BitrateKbps : BitrateKbps * 0.85,
+                    "m4a" or "aac" => srcIsOpus ? BitrateKbps * 1.2 : BitrateKbps,
+                    "mp3" => srcIsOpus ? BitrateKbps * 1.45 : BitrateKbps * 1.3,
+                    _ => 0
+                };
+                if (fmt == "flac") return 0;
+                int[] steps = fmt == "opus" ? new[] { 96, 128, 160, 192, 256 } : new[] { 128, 160, 192, 256, 320 };
+                foreach (int s in steps)
+                {
+                    if (s >= equiv - 10) return s;
+                }
+                return steps[^1];
+            }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, StreamQualityInfo> _streamInfoCache =
+            new(StringComparer.OrdinalIgnoreCase);
+        private StreamQualityInfo? _currentStreamInfo;
 
         public ReplaceAudioWindow(string filePath, string title, string artist)
         {
@@ -70,16 +103,23 @@ namespace MP3StudioPro
             // Búsqueda inicial automática: artista + título + audio
             TxtQuery.Text = $"{artist} {title} audio".Trim();
 
-            CmbQuality.SelectedIndex = SettingsService.Current.DefaultConvertBitrate switch
+            _isInitializingSelectors = true;
+            string defaultFmt = (SettingsService.Current.DefaultConvertFormat ?? "mp3").Trim().TrimStart('.').ToLowerInvariant();
+            for (int i = 0; i < CmbFormat.Items.Count; i++)
             {
-                128 => 0,
-                256 => 2,
-                320 => 3,
-                _ => 1
-            };
+                if (CmbFormat.Items[i] is System.Windows.Controls.ComboBoxItem ci &&
+                    string.Equals(ci.Tag?.ToString(), defaultFmt, StringComparison.OrdinalIgnoreCase))
+                {
+                    CmbFormat.SelectedIndex = i;
+                    break;
+                }
+            }
+            if (CmbFormat.SelectedIndex < 0) CmbFormat.SelectedIndex = 0;
+            PopulateBitrateCombo(GetSelectedFormat(), SettingsService.Current.DefaultConvertBitrate);
+            _isInitializingSelectors = false;
 
             _previewPlayer.MediaEnded += (_, _) => StopPreview();
-            Closing += (_, _) => StopPreview();
+            Closing += (_, _) => { _probeCts?.Cancel(); StopPreview(); };
         }
 
         // ─── Búsqueda ─────────────────────────────────────────────────────────────
@@ -187,12 +227,205 @@ namespace MP3StudioPro
 
         // ─── Selección ────────────────────────────────────────────────────────────
 
-        private void LstResults_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        private async void LstResults_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
             StopPreview();
+            _probeCts?.Cancel();
+            _currentStreamInfo = null;
+
             bool hasSelection = LstResults.SelectedItem is YtSearchResult;
             BtnDownloadReplace.IsEnabled = hasSelection;
             BtnPreviewAudio.IsEnabled = hasSelection;
+
+            if (LstResults.SelectedItem is not YtSearchResult selected)
+            {
+                BorderQualityAdvice.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (_streamInfoCache.TryGetValue(selected.Url, out var cached))
+            {
+                _currentStreamInfo = cached;
+                UpdateQualityAdviceUi();
+                return;
+            }
+
+            BorderQualityAdvice.Visibility = Visibility.Visible;
+            TxtSourceQuality.Text = "Consultando calidad máxima real de audio del vídeo…";
+            TxtQualityWarning.Visibility = Visibility.Collapsed;
+            BtnUseRecommended.Visibility = Visibility.Collapsed;
+
+            _probeCts = new CancellationTokenSource();
+            var ct = _probeCts.Token;
+            var info = await ProbeBestAudioStreamAsync(selected.Url, ct);
+            if (ct.IsCancellationRequested || LstResults.SelectedItem != selected) return;
+
+            if (info != null)
+            {
+                _streamInfoCache[selected.Url] = info;
+                _currentStreamInfo = info;
+                UpdateQualityAdviceUi();
+            }
+            else
+            {
+                TxtSourceQuality.Text = "No se pudo consultar el bitrate máximo de este vídeo.";
+                TxtQualityWarning.Visibility = Visibility.Collapsed;
+                BtnUseRecommended.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private static async Task<StreamQualityInfo?> ProbeBestAudioStreamAsync(string url, CancellationToken ct)
+        {
+            string? ytdlp = DownloadService.FindYtDlp();
+            if (string.IsNullOrEmpty(ytdlp) || !File.Exists(ytdlp)) return null;
+
+            try
+            {
+                var res = await ProcessHelper.RunAsync(
+                    ytdlp,
+                    new[] { "-J", "--no-download", "--no-playlist", "--no-warnings", url },
+                    timeoutMs: 20_000,
+                    cancellationToken: ct);
+                if (res.TimedOut || res.ExitCode != 0 || string.IsNullOrWhiteSpace(res.StandardOutput))
+                    return null;
+
+                using var doc = System.Text.Json.JsonDocument.Parse(res.StandardOutput);
+                if (!doc.RootElement.TryGetProperty("formats", out var formats) || formats.ValueKind != System.Text.Json.JsonValueKind.Array)
+                    return null;
+
+                StreamQualityInfo? best = null;
+                double bestAbr = 0;
+                foreach (var f in formats.EnumerateArray())
+                {
+                    string vcodec = f.TryGetProperty("vcodec", out var vc) && vc.ValueKind == System.Text.Json.JsonValueKind.String ? vc.GetString() ?? "" : "";
+                    string acodec = f.TryGetProperty("acodec", out var ac) && ac.ValueKind == System.Text.Json.JsonValueKind.String ? ac.GetString() ?? "" : "";
+                    if (string.IsNullOrWhiteSpace(acodec) || acodec == "none") continue;
+                    // Preferir streams solo de audio
+                    if (!string.IsNullOrWhiteSpace(vcodec) && vcodec != "none") continue;
+
+                    double abr = f.TryGetProperty("abr", out var abrProp) && abrProp.ValueKind == System.Text.Json.JsonValueKind.Number
+                        ? abrProp.GetDouble()
+                        : 0;
+                    string ext = f.TryGetProperty("ext", out var extProp) && extProp.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? extProp.GetString() ?? ""
+                        : "";
+
+                    if (abr > bestAbr)
+                    {
+                        bestAbr = abr;
+                        best = new StreamQualityInfo(acodec, ext, (int)Math.Round(abr));
+                    }
+                }
+                return best;
+            }
+            catch (OperationCanceledException) { return null; }
+            catch (Exception ex)
+            {
+                LogService.LogError("ReplaceAudio.ProbeStream", ex, url);
+                return null;
+            }
+        }
+
+        private void CmbFormat_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_isInitializingSelectors || CmbQuality == null) return;
+            int prev = GetSelectedBitrate();
+            PopulateBitrateCombo(GetSelectedFormat(), prev);
+            UpdateQualityAdviceUi();
+        }
+
+        private void CmbQuality_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_isInitializingSelectors || BorderQualityAdvice == null) return;
+            UpdateQualityAdviceUi();
+        }
+
+        private void PopulateBitrateCombo(string fmt, int preferredBitrate)
+        {
+            _isInitializingSelectors = true;
+            CmbQuality.Items.Clear();
+            if (fmt == "flac")
+            {
+                CmbQuality.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = "Lossless", Tag = 0 });
+                CmbQuality.SelectedIndex = 0;
+                CmbQuality.IsEnabled = false;
+            }
+            else
+            {
+                CmbQuality.IsEnabled = true;
+                int[] steps = fmt == "opus" ? new[] { 96, 128, 160, 192, 256 } : new[] { 128, 160, 192, 256, 320 };
+                int bestIdx = 0;
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    CmbQuality.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = $"{steps[i]} kbps", Tag = steps[i] });
+                    if (steps[i] == preferredBitrate || (preferredBitrate > 0 && Math.Abs(steps[i] - preferredBitrate) < Math.Abs(steps[bestIdx] - preferredBitrate)))
+                        bestIdx = i;
+                }
+                CmbQuality.SelectedIndex = bestIdx;
+            }
+            _isInitializingSelectors = false;
+        }
+
+        private void UpdateQualityAdviceUi()
+        {
+            if (_currentStreamInfo == null)
+            {
+                BorderQualityAdvice.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var info = _currentStreamInfo;
+            string codecLabel = info.Codec.Contains("opus", StringComparison.OrdinalIgnoreCase) ? "Opus"
+                : info.Codec.Contains("mp4a", StringComparison.OrdinalIgnoreCase) ? "AAC/M4A"
+                : info.Codec;
+
+            int recOpus = info.RecommendedBitrateFor("opus");
+            int recM4a = info.RecommendedBitrateFor("m4a");
+            int recMp3 = info.RecommendedBitrateFor("mp3");
+
+            TxtSourceQuality.Text = $"Fuente real: {codecLabel} ~{info.BitrateKbps} kbps  ·  Equivalencia: Opus {recOpus}k  |  AAC/M4A {recM4a}k  |  MP3 {recMp3}k";
+
+            string selFmt = GetSelectedFormat();
+            int selBr = GetSelectedBitrate();
+            int recForSel = info.RecommendedBitrateFor(selFmt);
+
+            bool isOver = selFmt == "flac" || selBr > recForSel;
+            if (isOver)
+            {
+                TxtQualityWarning.Text = selFmt == "flac"
+                    ? $"⚠ El origen es con pérdida ({codecLabel} ~{info.BitrateKbps}k): FLAC ocupará mucho más sin ganar calidad real."
+                    : $"⚠ Elegiste {selFmt.ToUpperInvariant()} {selBr}k sobre una fuente {codecLabel} ~{info.BitrateKbps}k: solo aumentará el tamaño sin mejorar la calidad real.";
+                TxtQualityWarning.Visibility = Visibility.Visible;
+                BtnUseRecommended.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtQualityWarning.Visibility = Visibility.Collapsed;
+                BtnUseRecommended.Visibility = Visibility.Collapsed;
+            }
+            BorderQualityAdvice.Visibility = Visibility.Visible;
+        }
+
+        private void BtnUseRecommended_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentStreamInfo == null) return;
+            string selFmt = GetSelectedFormat();
+            string targetFmt = selFmt == "flac" ? _currentStreamInfo.RecommendedFormat : selFmt;
+            int recBr = _currentStreamInfo.RecommendedBitrateFor(targetFmt);
+
+            _isInitializingSelectors = true;
+            for (int i = 0; i < CmbFormat.Items.Count; i++)
+            {
+                if (CmbFormat.Items[i] is System.Windows.Controls.ComboBoxItem ci &&
+                    string.Equals(ci.Tag?.ToString(), targetFmt, StringComparison.OrdinalIgnoreCase))
+                {
+                    CmbFormat.SelectedIndex = i;
+                    break;
+                }
+            }
+            PopulateBitrateCombo(targetFmt, recBr);
+            _isInitializingSelectors = false;
+            UpdateQualityAdviceUi();
         }
 
         private async void BtnPreviewAudio_Click(object sender, RoutedEventArgs e)
@@ -309,8 +542,7 @@ namespace MP3StudioPro
 
                 TxtProgress.Text = $"Descargando: {selected.Title}…";
 
-                string targetFmt = (SettingsService.Current.DefaultConvertFormat ?? "mp3").Trim().TrimStart('.').ToLowerInvariant();
-                if (targetFmt is not ("mp3" or "opus" or "m4a" or "aac" or "flac")) targetFmt = "mp3";
+                string targetFmt = GetSelectedFormat();
 
                 var dlResult = await DownloadService.DownloadAudioAsync(
                     selected.Url,
@@ -460,17 +692,17 @@ namespace MP3StudioPro
             BtnSearch.IsEnabled          = !downloading;
             LstResults.IsEnabled         = !downloading;
             TxtQuery.IsEnabled           = !downloading;
-            CmbQuality.IsEnabled         = !downloading;
+            CmbFormat.IsEnabled          = !downloading;
+            CmbQuality.IsEnabled         = !downloading && GetSelectedFormat() != "flac";
+            BtnUseRecommended.IsEnabled  = !downloading;
             PanelProgress.Visibility     = downloading ? Visibility.Visible : Visibility.Collapsed;
             TxtStatusMsg.Text            = downloading ? "Descargando, por favor espera…" : string.Empty;
         }
 
-        private int GetSelectedBitrate() => CmbQuality.SelectedIndex switch
-        {
-            0 => 128,
-            2 => 256,
-            3 => 320,
-            _ => 192   // índice 1 = 192k (por defecto)
-        };
+        private string GetSelectedFormat() =>
+            (CmbFormat.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()?.ToLowerInvariant() ?? "mp3";
+
+        private int GetSelectedBitrate() =>
+            (CmbQuality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag is int br ? br : 192;
     }
 }

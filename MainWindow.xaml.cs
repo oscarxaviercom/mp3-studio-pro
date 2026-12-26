@@ -552,6 +552,11 @@ namespace MP3StudioPro
                 e.Handled = true;
                 _ = RefreshLibraryAsync();
             }
+            else if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                BtnSaveAll_Click(this, new RoutedEventArgs());
+            }
         }
 
         private void SetupFileWatchers()
@@ -3453,23 +3458,29 @@ namespace MP3StudioPro
         {
             MessageBox.Show(
                 "GUÍA DE USO — MP3 STUDIO PRO\n\n" +
-                "1. EDICIÓN DE METADATOS Y CARÁTULAS:\n" +
-                "   • Arrastra archivos o carpetas completas a la ventana.\n" +
-                "   • Modifica Título, Artista, Álbum, Pista, Año y Género.\n" +
-                "   • Pulsa 'Auto-Tags desde Nombre' para deducir automáticamente el artista y título si los nombres tienen formato '01. Artista - Título'.\n" +
-                "   • Añade o cambia la carátula embebida en un clic para verla en cualquier reproductor.\n\n" +
-                "2. BÚSQUEDA AUTOMÁTICA DE LETRAS (LRCLIB):\n" +
-                "   • Conexión directa a la mayor base de datos abierta de letras sincronizadas y en texto plano.\n" +
-                "   • Pulsa 'Buscar Letras (Lote)' para consultar e incrustar las letras de 50 temas en segundos sin escribir nada.\n" +
-                "   • Las letras se guardan dentro del propio MP3 (tag USLT) o se pueden exportar como archivo karaoke (.LRC).\n\n" +
-                "3. NORMALIZACIÓN DE VOLUMEN (EBU R128 / LOUDNORM):\n" +
-                "   • Evita los saltos bruscos de volumen entre canciones en el coche o auriculares.\n" +
-                "   • Elige entre el estándar de streaming/ReplayGain (-14 LUFS / 89 dB) o nivel alto para exteriores (-11 LUFS).\n" +
-                "   • Mantiene el 100% de la calidad de audio preservando todos los metadatos y carátulas.\n\n" +
-                "4. RENOMBRADO INTELIGENTE:\n" +
-                "   • Renombra archivos masivamente con patrones limpios como '{Track} - {Artist} - {Title}'.\n\n" +
-                "5. REPRODUCTOR INTEGRADO:\n" +
-                "   • Haz doble clic sobre cualquier canción para escucharla, probar su volumen y comprobar el resultado en vivo.",
+                "1. FORMATOS Y AUTOGUARDADO:\n" +
+                "   • Compatible con .mp3, .opus, .m4a, .aac, .flac y .wav.\n" +
+                "   • Los cambios de metadatos se guardan AUTOMÁTICAMENTE al cambiar de canción o al usar búsqueda por lotes.\n" +
+                "   • Si algún guardado falla (archivo bloqueado o red caída), verás un aviso en la barra de estado y se registrará en %LocalAppData%\\MP3StudioPro\\logs\\app.log.\n" +
+                "   • Atajo Ctrl+S para forzar un guardado inmediato de los cambios pendientes.\n\n" +
+                "2. METADATOS, CARÁTULAS Y LETRAS:\n" +
+                "   • Arrastra archivos o carpetas completas a la ventana o usa 'Añadir Audio' / 'Añadir Carpeta'.\n" +
+                "   • Usa 'Auto-Tags desde Nombre' para deducir artista y título desde el nombre del archivo ('01. Artista - Título').\n" +
+                "   • Las letras (LRCLIB) se incrustan directamente en el archivo de audio o se exportan como .LRC.\n\n" +
+                "3. RENOMBRAR ARCHIVOS (¿DE DÓNDE SACA LOS DATOS?):\n" +
+                "   • Renombra y organiza físicamente los archivos usando las ETIQUETAS actuales de cada canción en la lista (no internet):\n" +
+                "     - {Artist} → Etiqueta Artista (si está vacía: 'Artista Desconocido').\n" +
+                "     - {Title} → Etiqueta Título (si está vacía: nombre actual sin extensión).\n" +
+                "     - {Album} → Etiqueta Álbum (si está vacía: 'Álbum Desconocido').\n" +
+                "     - {Track} / {Year} → Número de pista y año.\n" +
+                "   • Conserva siempre la extensión real (.mp3, .m4a, .opus, .flac, etc.).\n" +
+                "   • Consejo: actualiza primero los metadatos/etiquetas y después pulsa 'Renombrar Archivos'.\n\n" +
+                "4. AUDIO, RECODIFICACIÓN Y SUSTITUCIÓN:\n" +
+                "   • Normalización EBU R128 (-14, -11 o -18 LUFS) respetando el formato original.\n" +
+                "   • Botón 'Recodificar': convierte lotes entre MP3, Opus, AAC (.m4a/.aac) y FLAC.\n" +
+                "   • 'Sustituir audio': elige formato y bitrate viendo la calidad máxima real del vídeo y su equivalencia recomendada.\n\n" +
+                "5. REPRODUCTOR Y DUPLICADOS:\n" +
+                "   • Doble clic para reproducir. El buscador de duplicados protege versiones distintas (duración ±2 s, Live, Remix) y envía borrados locales a la Papelera.",
                 "Guía de Uso — MP3 Studio Pro",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }

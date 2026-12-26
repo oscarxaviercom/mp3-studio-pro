@@ -3,12 +3,12 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- MainWindow Header & Toolbar -->
-    <sys:String x:Key="Str_AppSubtitle">Gestor profissional de biblioteca MP3: identificação de álbuns, capas HD, letras sincronizadas, duplicados e normalização</sys:String>
+    <sys:String x:Key="Str_AppSubtitle">Gestor profissional de biblioteca de áudio: identificação de álbuns, capas HD, letras sincronizadas, duplicados e normalização</sys:String>
     <sys:String x:Key="Str_BtnSettings">⚙️ Definições</sys:String>
     <sys:String x:Key="Str_BtnHelp">📖 Guia e Ajuda</sys:String>
 
-    <sys:String x:Key="Str_BtnAddFiles">➕ Adicionar MP3</sys:String>
-    <sys:String x:Key="Str_TipAddFiles">Adicionar ficheiros MP3 individuais à biblioteca</sys:String>
+    <sys:String x:Key="Str_BtnAddFiles">➕ Adicionar Áudio</sys:String>
+    <sys:String x:Key="Str_TipAddFiles">Adicionar ficheiros de áudio individuais à biblioteca (.mp3, .opus, .m4a, .aac, .flac, .wav)</sys:String>
     <sys:String x:Key="Str_BtnAddFolder">📁 Adicionar Pasta</sys:String>
     <sys:String x:Key="Str_TipAddFolder">Adicionar todas as músicas de uma pasta e subpastas</sys:String>
     <sys:String x:Key="Str_BtnRefresh">🔄 Atualizar</sys:String>
@@ -23,7 +23,7 @@
     <sys:String x:Key="Str_BtnBatchLyrics">🎵 Letras</sys:String>
     <sys:String x:Key="Str_TipBatchLyrics">Procurar e incorporar letras sincronizadas ou texto para as selecionadas</sys:String>
     <sys:String x:Key="Str_BtnSaveAll">💾 Guardar</sys:String>
-    <sys:String x:Key="Str_TipSaveAll">Guardar todos os metadados editados diretamente nos ficheiros MP3</sys:String>
+    <sys:String x:Key="Str_TipSaveAll">Guardar todos os metadados editados diretamente nos ficheiros de áudio</sys:String>
 
     <sys:String x:Key="Str_BtnAnalyzeVol">🔊 Analisar Volume</sys:String>
     <sys:String x:Key="Str_TipAnalyzeVol">Analisar o volume em dB e LUFS das músicas selecionadas</sys:String>
@@ -111,7 +111,7 @@
 
     <sys:String x:Key="Str_BtnSearchLyricsSingle">🔍 Procurar no LRCLIB</sys:String>
     <sys:String x:Key="Str_BtnExportLrc">💾 Exportar .LRC</sys:String>
-    <sys:String x:Key="Str_BtnSaveLyrics">💾 Guardar Letra no MP3</sys:String>
+    <sys:String x:Key="Str_BtnSaveLyrics">💾 Guardar Letra no Ficheiro</sys:String>
 
     <sys:String x:Key="Str_LblRenamePattern">Padrão de Renomeação:</sys:String>
     <sys:String x:Key="Str_BtnApplyRenameSingle">✏️ Aplicar Renomeação</sys:String>
@@ -126,7 +126,7 @@
     <sys:String x:Key="Str_TipPlayPause">Reproduzir / Pausar</sys:String>
     <sys:String x:Key="Str_TipStop">Parar reprodução</sys:String>
     <sys:String x:Key="Str_EmptyTitle">A sua biblioteca está vazia</sys:String>
-    <sys:String x:Key="Str_EmptySub">Arraste e largue ficheiros ou pastas MP3 aqui, ou clique no botão abaixo.</sys:String>
+    <sys:String x:Key="Str_EmptySub">Arraste e largue ficheiros ou pastas de áudio aqui, ou clique no botão abaixo.</sys:String>
     <sys:String x:Key="Str_SyncingLibrary">A sincronizar a biblioteca com o disco...</sys:String>
 
     <!-- SettingsWindow -->
